@@ -11,10 +11,13 @@ public sealed class PatrolRouteLibrary
 {
     private readonly string? _directory;
     private readonly string _gameVersion;
-    private readonly IReadOnlyList<CreatureSpawnDefinition> _spawns;
+    // Spawns by the map and route they name, so a route's fit looks only at its own patrols.
+    private readonly ILookup<(ushort Map, uint Route), CreatureSpawnDefinition> _patrols;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, PatrolRouteFile> _byFile = new(StringComparer.Ordinal);
-    private Dictionary<uint, WaypointRouteDefinition> _byId = [];
+    // Worked out whenever the files change, and swapped whole, so walkers read them without a lock.
+    private volatile Dictionary<uint, WaypointRouteDefinition> _byId = [];
+    private volatile Dictionary<ushort, (string FileName, string Text)> _editorFiles = [];
 
     private PatrolRouteLibrary(
         string? directory, string? gameVersion, IReadOnlyList<CreatureSpawnDefinition>? spawns,
@@ -22,10 +25,26 @@ public sealed class PatrolRouteLibrary
     {
         _directory = directory;
         _gameVersion = GameVersions.PlaysAs(gameVersion);
-        _spawns = spawns ?? [];
+        _patrols = (spawns ?? []).Where(spawn => spawn.PatrolRouteId != 0)
+            .ToLookup(spawn => (spawn.MapId, spawn.PatrolRouteId));
         foreach (var (file, routes) in byFile) _byFile[file] = routes;
         if (Problems(_byFile).FirstOrDefault() is { } problem) throw new InvalidDataException(problem);
+        Resolve();
+    }
+
+    private void Resolve()
+    {
         _byId = Effective(_byFile.Values.SelectMany(file => file.Entries));
+        var editorFiles = new Dictionary<ushort, (string, string)>();
+        foreach (var (name, file) in _byFile)
+        {
+            if (name.Length == 0 || editorFiles.ContainsKey(file.MapId)) continue;
+            var walked = Effective(file.Entries).Values.OrderBy(route => route.Id)
+                .Select(route => new PatrolRouteEntry(route)).ToList();
+            editorFiles[file.MapId] = (name, PatrolRouteFiles.Format(new PatrolRouteFile(file.MapId, walked)));
+        }
+
+        _editorFiles = editorFiles;
     }
 
     // `spawns` are this package's creature spawns, which decide whether a 1.1.4 route still fits another version.
@@ -39,32 +58,13 @@ public sealed class PatrolRouteLibrary
             [string.Empty] = new(0, [.. routes.Values.Select(route => new PatrolRouteEntry(route))]),
         });
 
-    public IReadOnlyDictionary<uint, WaypointRouteDefinition> All
-    {
-        get { lock (_gate) return _byId; }
-    }
+    public IReadOnlyDictionary<uint, WaypointRouteDefinition> All => _byId;
 
-    public bool TryGet(uint routeId, out WaypointRouteDefinition route)
-    {
-        lock (_gate) return _byId.TryGetValue(routeId, out route!);
-    }
+    public bool TryGet(uint routeId, out WaypointRouteDefinition route) => _byId.TryGetValue(routeId, out route!);
 
     // This version's routes on a map, as the editor shows them: plain, without version tags.
-    public (string FileName, string Text)? FileFor(ushort mapId)
-    {
-        lock (_gate)
-        {
-            foreach (var (name, file) in _byFile)
-            {
-                if (name.Length == 0 || file.MapId != mapId) continue;
-                var walked = Effective(file.Entries).Values.OrderBy(route => route.Id)
-                    .Select(route => new PatrolRouteEntry(route)).ToList();
-                return (name, PatrolRouteFiles.Format(new PatrolRouteFile(mapId, walked)));
-            }
-
-            return null;
-        }
-    }
+    public (string FileName, string Text)? FileFor(ushort mapId) =>
+        _editorFiles.TryGetValue(mapId, out var file) ? file : null;
 
     public PatrolRouteSave Save(string fileName, string json)
     {
@@ -103,13 +103,14 @@ public sealed class PatrolRouteLibrary
             File.Move(staging, path, overwrite: true);
 
             _byFile[fileName] = file;
-            _byId = Effective(_byFile.Values.SelectMany(each => each.Entries));
+            Resolve();
             return new(saved.Entries.Count);
         }
     }
 
-    // On 1.1.4 the saved routes are the base. Elsewhere they are this version's own: a route the
-    // same as the base it would walk anyway needs no entry, and a base route left out is marked absent.
+    // On 1.1.4 the saved routes are the base. Elsewhere they are this version's own, named exactly: a
+    // route the same as the one it would walk anyway (the base, or a range's) needs no entry, and one
+    // it would walk but was left out is marked absent. A range is never split; the exact entry wins.
     private IReadOnlyList<PatrolRouteEntry> Merged(IReadOnlyList<PatrolRouteEntry> existing, IReadOnlyList<PatrolRouteEntry> saved)
     {
         if (_gameVersion == DataManifest.TargetGameVersion)
@@ -118,29 +119,30 @@ public sealed class PatrolRouteLibrary
         var kept = new List<PatrolRouteEntry>();
         foreach (var entry in existing)
         {
-            if (entry.GameVersions is not { } versions || !versions.Contains(_gameVersion))
+            if (!VersionedContent.NamesExactly(entry, _gameVersion))
             {
                 kept.Add(entry);
                 continue;
             }
 
-            var others = versions.Where(version => version != _gameVersion).ToList();
+            var others = entry.GameVersions!
+                .Where(text => VersionTag.Parse(text) is not { AndLater: false } tag || !tag.Covers(_gameVersion)).ToList();
             if (others.Count > 0) kept.Add(entry with { GameVersions = others });
         }
 
-        var bases = kept.Where(entry => entry.GameVersions is null && Fits(entry))
-            .ToDictionary(entry => entry.Id, entry => entry.Route);
+        // What this version walks without entries of its own: the base, or a range covering it.
+        var inherited = Effective(kept);
         foreach (var route in saved.Select(entry => entry.Route))
         {
-            if (bases.TryGetValue(route.Id, out var shared) && shared.Stops.SequenceEqual(route.Stops)) continue;
+            if (inherited.TryGetValue(route.Id, out var walked) && walked.Stops.SequenceEqual(route.Stops)) continue;
             kept.Add(new PatrolRouteEntry(route, [_gameVersion]));
         }
 
         var savedIds = saved.Select(entry => entry.Id).ToHashSet();
-        foreach (var (id, shared) in bases)
+        foreach (var (id, walked) in inherited)
         {
             if (!savedIds.Contains(id))
-                kept.Add(new PatrolRouteEntry(shared with { Stops = [] }, [_gameVersion], Absent: true));
+                kept.Add(new PatrolRouteEntry(walked with { Stops = [] }, [_gameVersion], Absent: true));
         }
 
         return kept;
@@ -150,7 +152,8 @@ public sealed class PatrolRouteLibrary
         VersionedContent.For(entries, _gameVersion, entry => entry.Id, Fits)
             .ToDictionary(entry => entry.Id, entry => entry.Route);
 
-    private bool Fits(PatrolRouteEntry entry) => PatrolRouteFiles.Fits(entry.Route, _spawns);
+    private bool Fits(PatrolRouteEntry entry) =>
+        PatrolRouteFiles.Fits(entry.Route, _patrols[(entry.Route.MapId, entry.Route.Id)]);
 
     private sealed record Placed(string File, PatrolRouteEntry Entry) : IVersioned
     {

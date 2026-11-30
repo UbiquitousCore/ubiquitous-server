@@ -9,14 +9,20 @@ base for every version. Another version walks it only while it still fits
 there: a spawn in that version's table names its id and stands within 20 yards
 of one of its stops. A route that names `gameVersions` replaces the base route
 of the same id in those versions, and one with `"absent": true` instead of
-stops says no route is placed there. Each version gets at most one route per
-id, so a patrol never has two; the server refuses to start, and the tests fail,
-on a second.
+stops says no route is placed there.
+
+A version is named exactly (`"4.2.21"`) or with every later one (`"2.2.0+"`).
+When several entries cover a version, the most particular wins: an exact
+version, then the range starting latest, then the base. So `"2.2.0+"` with a
+`"4.2.21"` entry beside it means "this route from 2.2.0 on, except in 4.2.21".
+Two entries naming the same version or the same range for one id would leave a
+patrol with two routes; the server refuses to start, and the tests fail, on one.
 
 The editor is sent the routes this server's version walks, untagged, and sends
 them back the same way. On 1.1.4 they become the base; on another version a
 route that differs from the base becomes that version's own, a base route left
-out is marked absent there, and the base is never changed.
+out is marked absent there, always as that exact version; the base and any
+range are never changed.
 
 ```json
 {
@@ -31,7 +37,7 @@ out is marked absent there, and the base is never changed.
     },
     {
       "id": 4541,
-      "gameVersions": ["2.2.0", "2.5.0"],
+      "gameVersions": ["2.2.0+"],
       "stops": [
         {"x": 2, "y": 0, "z": 0, "pauseSeconds": 6},
         {"x": 12, "y": 0, "z": 0, "pauseSeconds": 0}

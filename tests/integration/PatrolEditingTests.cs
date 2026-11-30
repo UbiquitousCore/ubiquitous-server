@@ -207,6 +207,24 @@ public sealed class PatrolEditingTests : IDisposable
     }
 
     [Fact]
+    public void SavingOnAVersionARangeCovers_AddsAnExactEntry_AndNeverSplitsTheRange()
+    {
+        var both = """{"mapId": 13, "routes": [""" + Body(TwoStops) + "," + Body(Tagged(TwoStops, "\"2.2.0+\"", "7")) + "]}";
+        File.WriteAllText(Path.Combine(_directory.FullName, "greenmont.json"), both);
+        var library = PatrolRouteLibrary.Load(_directory.FullName, "4.2.21", [WalkerOn4541]);
+
+        Assert.Null(library.Save("greenmont.json", TwoStops.Replace("1.5", "7")).Refusal);
+        Assert.Equal(2, Assert.Single(PatrolRouteFiles.LoadDirectoryByFile(_directory.FullName)).Value.Entries.Count);
+
+        Assert.Null(library.Save("greenmont.json", TwoStops.Replace("1.5", "9")).Refusal);
+        var entries = Assert.Single(PatrolRouteFiles.LoadDirectoryByFile(_directory.FullName)).Value.Entries;
+        Assert.Contains(entries, entry => entry.GameVersions is ["2.2.0+"] && entry.Route.Stops[0].X == 7f);
+        Assert.Contains(entries, entry => entry.GameVersions is ["4.2.21"] && entry.Route.Stops[0].X == 9f);
+        Assert.True(PatrolRouteLibrary.Load(_directory.FullName, "2.5.0").TryGet(4541, out var between));
+        Assert.Equal(7f, between.Stops[0].X);
+    }
+
+    [Fact]
     public void TheEditor_IsSentThisVersionsRoutes_WithoutTags()
     {
         var both = """{"mapId": 13, "routes": [""" + Body(TwoStops) + "," + Body(Tagged(TwoStops, "\"2.2.0\"", "7")) + "]}";

@@ -54,6 +54,62 @@ public sealed class VersionedContentTests
     }
 
     [Fact]
+    public void ARange_CoversItsVersionAndEveryLaterOne()
+    {
+        Entry[] entries = [new(1, "base"), new(1, "later", ["2.2.0+"])];
+
+        Assert.Equal(["base"], Values(entries, "1.1.4"));
+        Assert.Equal(["base"], Values(entries, "1.1.5"));
+        Assert.Equal(["later"], Values(entries, "2.2.0"));
+        Assert.Equal(["later"], Values(entries, "2.5.0"));
+        Assert.Equal(["later"], Values(entries, "4.2.21", _ => false));
+    }
+
+    [Fact]
+    public void AnExactVersion_BeatsARange_AndALaterRangeBeatsAnEarlierOne()
+    {
+        Entry[] entries =
+        [
+            new(1, "base"), new(1, "from 2.2", ["2.2.0+"]), new(1, "from 4", ["4.0.0+"]), new(1, "just 4.2.21", ["4.2.21"]),
+        ];
+
+        Assert.Equal(["from 2.2"], Values(entries, "2.5.0"));
+        Assert.Equal(["from 4"], Values(entries, "4.1.0"));
+        Assert.Equal(["just 4.2.21"], Values(entries, "4.2.21"));
+        Assert.Equal(["from 4"], Values(entries, "4.3.0"));
+    }
+
+    [Fact]
+    public void AnAbsentRange_LeavesTheBaseOutFromThereOn_UnlessAnExactEntryBringsItBack()
+    {
+        Entry[] entries = [new(1, "base"), new(1, "gone", ["2.2.0+"], Absent: true), new(1, "back", ["4.2.21"])];
+
+        Assert.Equal(["base"], Values(entries, "1.1.4"));
+        Assert.Empty(Values(entries, "2.5.0"));
+        Assert.Equal(["back"], Values(entries, "4.2.21"));
+    }
+
+    [Fact]
+    public void TheSameRangeOrVersionTwiceForOneKey_IsAProblem_ButAnExactOneInsideARangeIsNot()
+    {
+        Entry[] clash = [new(1, "a", ["2.2.0+"]), new(1, "b", ["2.2+"])];
+        Entry[] nested = [new(1, "a", ["2.2.0+"]), new(1, "b", ["2.2.0"]), new(1, "c", ["4.0.0+"])];
+
+        Assert.Single(VersionedContent.Problems(clash, entry => entry.Key, entry => entry.Value));
+        Assert.Empty(VersionedContent.Problems(nested, entry => entry.Key, entry => entry.Value));
+    }
+
+    [Theory]
+    [InlineData("latest")]
+    [InlineData("2.2.0++")]
+    [InlineData("+2.2.0")]
+    [InlineData("")]
+    public void ATagThatIsNeitherAVersionNorARange_IsAProblem(string tag)
+    {
+        Assert.Single(VersionedContent.Problems([new Entry(1, "odd", [tag])], entry => entry.Key, entry => entry.Value));
+    }
+
+    [Fact]
     public void TwoAnswersForOneKeyInOneVersion_AreProblems()
     {
         Entry[] entries =

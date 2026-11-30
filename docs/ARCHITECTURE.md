@@ -66,7 +66,9 @@ against 1.1.4 and is the base for every game version; `VersionedContent` picks
 what applies in one version. A base entry applies elsewhere only while it still
 fits (its patrol still stands there, its creatures keep their 1.1.4 names, the
 maps it joins are there), and an entry naming versions replaces it, adds to it,
-or marks it absent, there.
+or marks it absent, there. A version is named exactly (`4.2.21`) or with every
+later one (`2.2.0+`); the exact one beats a range, and a later-starting range an
+earlier one. All of it is resolved once when content loads, never per tick.
 
 ## Modules
 
