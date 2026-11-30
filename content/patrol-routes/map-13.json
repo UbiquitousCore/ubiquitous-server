@@ -1,5 +1,6 @@
 {
   "mapId": 13,
+  "gameVersions": ["1.1.4"],
   "routes": [
     {
       "id": 4541,

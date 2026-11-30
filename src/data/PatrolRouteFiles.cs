@@ -22,24 +22,9 @@ public static class PatrolRouteFiles
 
     public static bool IsSafeFileName(string? name) => name is not null && SafeFileName.IsMatch(name);
 
-    public static IReadOnlyDictionary<uint, WaypointRouteDefinition> LoadDirectory(string directory)
+    public static IReadOnlyDictionary<string, PatrolRouteFile> LoadDirectoryByFile(string directory)
     {
-        var routes = new Dictionary<uint, WaypointRouteDefinition>();
-        foreach (var (file, inFile) in LoadDirectoryByFile(directory))
-        {
-            foreach (var route in inFile)
-            {
-                if (!routes.TryAdd(route.Id, route))
-                    throw new InvalidDataException($"{file}: patrol route {route.Id} is defined twice.");
-            }
-        }
-
-        return routes;
-    }
-
-    public static IReadOnlyDictionary<string, IReadOnlyList<WaypointRouteDefinition>> LoadDirectoryByFile(string directory)
-    {
-        var byFile = new SortedDictionary<string, IReadOnlyList<WaypointRouteDefinition>>(StringComparer.Ordinal);
+        var byFile = new SortedDictionary<string, PatrolRouteFile>(StringComparer.Ordinal);
         if (!Directory.Exists(directory)) return byFile;
 
         foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
@@ -51,12 +36,15 @@ public static class PatrolRouteFiles
         return byFile;
     }
 
-    public static string Format(ushort mapId, IReadOnlyList<WaypointRouteDefinition> routes)
+    public static string Format(ushort mapId, PatrolRouteFile file)
     {
         static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
+        var routes = file.Routes;
         var text = new StringBuilder();
-        text.Append("{\n  \"mapId\": ").Append(mapId).Append(",\n  \"routes\": [\n");
+        text.Append("{\n  \"mapId\": ").Append(mapId)
+            .Append(",\n  \"gameVersions\": [").Append(string.Join(", ", file.GameVersions.Select(version => $"\"{version}\"")))
+            .Append("],\n  \"routes\": [\n");
         for (var r = 0; r < routes.Count; r++)
         {
             var route = routes[r];
@@ -76,13 +64,18 @@ public static class PatrolRouteFiles
         return text.Append("  ]\n}\n").ToString();
     }
 
-    public static IReadOnlyList<WaypointRouteDefinition> Parse(string json, string source)
+    public static PatrolRouteFile Parse(string json, string source)
     {
         var file = JsonSerializer.Deserialize<RouteFile>(json, JsonOptions)
             ?? throw new InvalidDataException($"{source}: empty patrol route file.");
         if (file.Routes is null) throw new InvalidDataException($"{source}: missing \"routes\".");
+        if (file.GameVersions is { Count: 0 } || file.GameVersions?.Any(string.IsNullOrWhiteSpace) == true)
+            throw new InvalidDataException($"{source}: \"gameVersions\" names no game version.");
 
-        return [.. file.Routes.Select(route => ToDefinition(route, file.MapId, source))];
+        // Every route recorded before files named their versions was walked on 1.1.4.
+        return new PatrolRouteFile(
+            file.GameVersions ?? [DataManifest.TargetGameVersion],
+            [.. file.Routes.Select(route => ToDefinition(route, file.MapId, source))]);
     }
 
     private static WaypointRouteDefinition ToDefinition(RouteEntry route, ushort mapId, string source)
@@ -106,9 +99,15 @@ public static class PatrolRouteFiles
             LoopToStopIndex: 0);
     }
 
-    private sealed record RouteFile(ushort MapId, IReadOnlyList<RouteEntry>? Routes);
+    private sealed record RouteFile(ushort MapId, IReadOnlyList<string>? GameVersions, IReadOnlyList<RouteEntry>? Routes);
 
     private sealed record RouteEntry(uint Id, IReadOnlyList<StopEntry>? Stops);
 
     private sealed record StopEntry(float X, float Y, float Z, double PauseSeconds);
+}
+
+// One route file: the game versions whose creatures its routes were recorded on, and the routes.
+public sealed record PatrolRouteFile(IReadOnlyList<string> GameVersions, IReadOnlyList<WaypointRouteDefinition> Routes)
+{
+    public bool AppliesTo(string? gameVersion) => GameVersions.Contains(Data.GameVersions.PlaysAs(gameVersion));
 }

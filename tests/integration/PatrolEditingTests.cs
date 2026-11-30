@@ -29,8 +29,8 @@ public sealed class PatrolEditingTests : IDisposable
         Assert.Contains(saved, m => m.Contains("\"type\":\"patrol.saved\"") && m.Contains("\"routes\":1"));
         Assert.True(library.TryGet(4541, out var route));
         Assert.Equal(6000, route.Stops[0].PauseMilliseconds);
-        var written = PatrolRouteFiles.LoadDirectory(_directory.FullName);
-        Assert.Equal(1.5f, Assert.Single(written).Value.Stops[0].X);
+        var written = Assert.Single(PatrolRouteFiles.LoadDirectoryByFile(_directory.FullName)).Value;
+        Assert.Equal(1.5f, Assert.Single(written.Routes).Stops[0].X);
     }
 
     [Fact]
@@ -117,6 +117,57 @@ public sealed class PatrolEditingTests : IDisposable
 
         Assert.True(restarted.TryGet(4541, out var route));
         Assert.Equal(2, route.Stops.Count);
+    }
+
+    [Fact]
+    public void TheSameRouteIdInTwoFilesOfOneVersion_RefusesToStart()
+    {
+        File.WriteAllText(Path.Combine(_directory.FullName, "a.json"), TwoStops);
+        File.WriteAllText(Path.Combine(_directory.FullName, "b.json"), TwoStops);
+
+        Assert.Throws<InvalidDataException>(() => PatrolRouteLibrary.Load(_directory.FullName));
+    }
+
+    [Fact]
+    public void AServerOfAnotherVersion_WalksNoneOfA114FilesRoutes()
+    {
+        File.WriteAllText(Path.Combine(_directory.FullName, "greenmont.json"), TwoStops);
+
+        Assert.True(PatrolRouteLibrary.Load(_directory.FullName, "1.1.4").TryGet(4541, out _));
+        Assert.True(PatrolRouteLibrary.Load(_directory.FullName, "unknown").TryGet(4541, out _));
+        var later = PatrolRouteLibrary.Load(_directory.FullName, "2.2.0");
+        Assert.Empty(later.All);
+        Assert.Null(later.FileFor(13));
+    }
+
+    [Fact]
+    public void EachVersion_KeepsItsOwnRoutesUnderTheSameId()
+    {
+        File.WriteAllText(Path.Combine(_directory.FullName, "a.json"), TwoStops);
+        File.WriteAllText(Path.Combine(_directory.FullName, "b.json"),
+            TwoStops.Replace("\"mapId\": 13,", "\"mapId\": 13, \"gameVersions\": [\"2.2.0\"],").Replace("1.5", "7"));
+
+        PatrolRouteLibrary.Load(_directory.FullName, "2.2.0").TryGet(4541, out var later);
+        PatrolRouteLibrary.Load(_directory.FullName, "1.1.4").TryGet(4541, out var seen);
+
+        Assert.Equal(7f, later.Stops[0].X);
+        Assert.Equal(1.5f, seen.Stops[0].X);
+    }
+
+    [Fact]
+    public void ARouteSavedOnALaterBuild_NamesThatBuild_AndLeaves114sFileAlone()
+    {
+        File.WriteAllText(Path.Combine(_directory.FullName, "greenmont.json"), TwoStops);
+        var library = PatrolRouteLibrary.Load(_directory.FullName, "2.2.0");
+
+        var over = library.Save("greenmont.json", TwoStops);
+        var own = library.Save("greenmont-2-2-0.json", TwoStops);
+
+        Assert.Contains("1.1.4", over.Refusal);
+        Assert.Null(own.Refusal);
+        var files = PatrolRouteFiles.LoadDirectoryByFile(_directory.FullName);
+        Assert.Equal(["1.1.4"], files["greenmont.json"].GameVersions);
+        Assert.Equal(["2.2.0"], files["greenmont-2-2-0.json"].GameVersions);
     }
 
     private static async Task<PlaySession> SessionAsync(bool admin, PatrolRouteLibrary patrols)

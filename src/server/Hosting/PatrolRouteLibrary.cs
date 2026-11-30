@@ -4,26 +4,32 @@ namespace Ubiquitous.Server;
 
 public sealed record PatrolRouteSave(int RouteCount, string? Refusal = null);
 
+// The placed patrol routes of this server's game version. Files recorded for other versions stay
+// on disk, unread, since their route ids name other builds' creatures.
 public sealed class PatrolRouteLibrary
 {
     private readonly string? _directory;
+    private readonly string _gameVersion;
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, IReadOnlyList<WaypointRouteDefinition>> _byFile = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PatrolRouteFile> _byFile = new(StringComparer.Ordinal);
     private Dictionary<uint, WaypointRouteDefinition> _byId = [];
 
-    private PatrolRouteLibrary(
-        string? directory, IReadOnlyDictionary<string, IReadOnlyList<WaypointRouteDefinition>> byFile)
+    private PatrolRouteLibrary(string? directory, string? gameVersion, IReadOnlyDictionary<string, PatrolRouteFile> byFile)
     {
         _directory = directory;
+        _gameVersion = GameVersions.PlaysAs(gameVersion);
         foreach (var (file, routes) in byFile) _byFile[file] = routes;
-        _byId = Merged();
+        _byId = Merged() is { } merged ? merged : throw new InvalidDataException(Duplicate()!);
     }
 
-    public static PatrolRouteLibrary Load(string directory) =>
-        new(directory, PatrolRouteFiles.LoadDirectoryByFile(directory));
+    public static PatrolRouteLibrary Load(string directory, string? gameVersion = null) =>
+        new(directory, gameVersion, PatrolRouteFiles.LoadDirectoryByFile(directory));
 
     public static PatrolRouteLibrary Fixed(IReadOnlyDictionary<uint, WaypointRouteDefinition> routes) =>
-        new(null, new Dictionary<string, IReadOnlyList<WaypointRouteDefinition>> { [string.Empty] = [.. routes.Values] });
+        new(null, null, new Dictionary<string, PatrolRouteFile>
+        {
+            [string.Empty] = new([DataManifest.TargetGameVersion], [.. routes.Values]),
+        });
 
     public IReadOnlyDictionary<uint, WaypointRouteDefinition> All
     {
@@ -39,10 +45,10 @@ public sealed class PatrolRouteLibrary
     {
         lock (_gate)
         {
-            foreach (var (file, routes) in _byFile)
+            foreach (var (name, file) in Applying())
             {
-                if (file.Length > 0 && routes.Count > 0 && routes[0].MapId == mapId)
-                    return (file, PatrolRouteFiles.Format(mapId, routes));
+                if (name.Length > 0 && file.Routes.Count > 0 && file.Routes[0].MapId == mapId)
+                    return (name, PatrolRouteFiles.Format(mapId, file));
             }
 
             return null;
@@ -58,7 +64,7 @@ public sealed class PatrolRouteLibrary
         IReadOnlyList<WaypointRouteDefinition> routes;
         try
         {
-            routes = PatrolRouteFiles.Parse(json, fileName);
+            routes = PatrolRouteFiles.Parse(json, fileName).Routes;
         }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException)
         {
@@ -69,34 +75,62 @@ public sealed class PatrolRouteLibrary
 
         lock (_gate)
         {
-            foreach (var (file, others) in _byFile)
+            // The versions a file names are kept; a new file is this server's version's alone.
+            _byFile.TryGetValue(fileName, out var existing);
+            if (existing is not null && !existing.AppliesTo(_gameVersion))
+                return new(0, $"{fileName} holds routes for game version {string.Join(", ", existing.GameVersions)}; " +
+                    $"save this server's {_gameVersion} routes under another name.");
+
+            foreach (var (name, others) in Applying())
             {
-                if (string.Equals(file, fileName, StringComparison.Ordinal)) continue;
-                var taken = others.FirstOrDefault(other => routes.Any(route => route.Id == other.Id));
-                if (taken is not null) return new(0, $"Route {taken.Id} is already placed in {file}.");
+                if (string.Equals(name, fileName, StringComparison.Ordinal)) continue;
+                var taken = others.Routes.FirstOrDefault(other => routes.Any(route => route.Id == other.Id));
+                if (taken is not null) return new(0, $"Route {taken.Id} is already placed in {name}.");
             }
 
-            var mapId = routes.Count > 0 ? routes[0].MapId : (ushort)0;
+            var saved = new PatrolRouteFile(existing?.GameVersions ?? [_gameVersion], routes);
+            var mapId = routes[0].MapId;
             Directory.CreateDirectory(_directory);
             var path = Path.Combine(_directory, fileName);
             var staging = path + ".saving";
-            File.WriteAllText(staging, PatrolRouteFiles.Format(mapId, routes));
+            File.WriteAllText(staging, PatrolRouteFiles.Format(mapId, saved));
             File.Move(staging, path, overwrite: true);
 
-            _byFile[fileName] = routes;
-            _byId = Merged();
+            _byFile[fileName] = saved;
+            _byId = Merged()!;
             return new(routes.Count);
         }
     }
 
-    private Dictionary<uint, WaypointRouteDefinition> Merged()
+    private IEnumerable<KeyValuePair<string, PatrolRouteFile>> Applying() =>
+        _byFile.Where(pair => pair.Value.AppliesTo(_gameVersion));
+
+    private Dictionary<uint, WaypointRouteDefinition>? Merged()
     {
         var merged = new Dictionary<uint, WaypointRouteDefinition>();
-        foreach (var routes in _byFile.Values)
+        foreach (var (_, file) in Applying())
         {
-            foreach (var route in routes) merged[route.Id] = route;
+            foreach (var route in file.Routes)
+            {
+                if (!merged.TryAdd(route.Id, route)) return null;
+            }
         }
 
         return merged;
+    }
+
+    private string? Duplicate()
+    {
+        var seen = new Dictionary<uint, string>();
+        foreach (var (name, file) in Applying())
+        {
+            foreach (var route in file.Routes)
+            {
+                if (!seen.TryAdd(route.Id, name))
+                    return $"Patrol route {route.Id} is placed in both {seen[route.Id]} and {name} for game version {_gameVersion}.";
+            }
+        }
+
+        return null;
     }
 }

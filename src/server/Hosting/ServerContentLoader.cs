@@ -211,8 +211,9 @@ public sealed class ServerContentLoader(
     private PatrolRouteLibrary LoadPatrolRoutes()
     {
         var directory = Path.Combine(contentDirectory, PatrolRouteFiles.DirectoryName);
-        var routes = PatrolRouteLibrary.Load(directory);
-        logger.LogInformation("Patrol routes: {Count} placed route(s) from {Directory}", routes.All.Count, directory);
+        var routes = PatrolRouteLibrary.Load(directory, catalog?.Manifest.GameVersion);
+        logger.LogInformation("Patrol routes: {Count} placed route(s) for game version {GameVersion} from {Directory}",
+            routes.All.Count, GameVersions.PlaysAs(catalog?.Manifest.GameVersion), directory);
         return routes;
     }
 

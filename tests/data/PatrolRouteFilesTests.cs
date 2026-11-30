@@ -16,7 +16,7 @@ public sealed class PatrolRouteFilesTests
     [Fact]
     public void Parse_ReadsStopsAsAClosedLoopWithPausesInMilliseconds()
     {
-        var route = Assert.Single(PatrolRouteFiles.Parse(TwoStopRoute, "test.json"));
+        var route = Assert.Single(PatrolRouteFiles.Parse(TwoStopRoute, "test.json").Routes);
 
         Assert.Equal(7u, route.Id);
         Assert.Equal((ushort)13, route.MapId);
@@ -30,10 +30,10 @@ public sealed class PatrolRouteFilesTests
     {
         var json = TwoStopRoute.Replace("\"pauseSeconds\": 4", "\"pauseSeconds\": 6.5");
 
-        var routes = PatrolRouteFiles.Parse(json, "test.json");
+        var file = PatrolRouteFiles.Parse(json, "test.json");
 
-        Assert.Equal(6500, routes[0].Stops[0].PauseMilliseconds);
-        Assert.Contains("\"pauseSeconds\": 6.5", PatrolRouteFiles.Format(13, routes));
+        Assert.Equal(6500, file.Routes[0].Stops[0].PauseMilliseconds);
+        Assert.Contains("\"pauseSeconds\": 6.5", PatrolRouteFiles.Format(13, file));
     }
 
     [Theory]
@@ -46,35 +46,39 @@ public sealed class PatrolRouteFilesTests
     }
 
     [Fact]
-    public void LoadDirectory_RefusesTheSameRouteIdInTwoFiles()
+    public void AFileWithoutGameVersions_IsOneThatWasRecordedOn114()
     {
-        var directory = Directory.CreateTempSubdirectory("ubiquitous-routes-");
-        try
-        {
-            File.WriteAllText(Path.Combine(directory.FullName, "a.json"), TwoStopRoute);
-            File.WriteAllText(Path.Combine(directory.FullName, "b.json"), TwoStopRoute);
+        var file = PatrolRouteFiles.Parse(TwoStopRoute, "old.json");
 
-            Assert.Throws<InvalidDataException>(() => PatrolRouteFiles.LoadDirectory(directory.FullName));
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
+        Assert.Equal([DataManifest.TargetGameVersion], file.GameVersions);
+        Assert.True(file.AppliesTo("1.1.4"));
+        Assert.True(file.AppliesTo("unknown"));
+        Assert.False(file.AppliesTo("2.2.0"));
     }
 
     [Fact]
-    public void LoadDirectory_WithNoDirectory_HasNoRoutes()
+    public void AFileNamingNoVersion_IsRefused()
     {
-        Assert.Empty(PatrolRouteFiles.LoadDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
+        Assert.Throws<InvalidDataException>(() => PatrolRouteFiles.Parse(
+            """{ "mapId": 1, "gameVersions": [], "routes": [] }""", "bad.json"));
     }
 
     [Fact]
-    public void ShippedRoutes_AllLoad()
+    public void TheVersionsAFileNames_AreWrittenBack()
     {
-        var routes = PatrolRouteFiles.LoadDirectory(
+        var file = PatrolRouteFiles.Parse(TwoStopRoute, "test.json") with { GameVersions = ["2.2.0", "2.5.0"] };
+
+        Assert.Equal(file.GameVersions, PatrolRouteFiles.Parse(PatrolRouteFiles.Format(13, file), "again.json").GameVersions);
+    }
+
+    [Fact]
+    public void ShippedRoutes_AllNameTheirVersion()
+    {
+        var files = PatrolRouteFiles.LoadDirectoryByFile(
             Path.Combine(RepositoryRoot(), "content", PatrolRouteFiles.DirectoryName));
 
-        Assert.All(routes, pair => Assert.Equal(pair.Key, pair.Value.Id));
+        Assert.NotEmpty(files);
+        Assert.All(files.Values, file => Assert.Equal([DataManifest.TargetGameVersion], file.GameVersions));
     }
 
     private static string RepositoryRoot()
