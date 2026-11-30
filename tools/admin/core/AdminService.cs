@@ -13,8 +13,11 @@ public sealed class AdminService(
     IServerStatus status,
     IServerControl control,
     IItemCatalog items,
-    IOnlinePlayers online)
+    IOnlinePlayers online,
+    IFestivalCatalog festivals)
 {
+    public IReadOnlyList<AdminFestival> Festivals() => festivals.Seasonal;
+
     public async Task<AdminAccount?> SignInAsync(string userId, string password, CancellationToken cancellationToken = default)
     {
         if (!await accounts.PasswordMatchesAsync(userId, password, cancellationToken)) return null;

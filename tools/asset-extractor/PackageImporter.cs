@@ -516,6 +516,10 @@ public static class PackageImporter
         var staticObjectTypes = StaticObjectProtoTableMapper.MapTypes(
             staticObjectProtoDocument, staticObjectProtoColumns);
 
+        IReadOnlyList<FestivalDefinition> festivals = [];
+        if (LoadOptional("tables/festival.tbl", "festivals are switched on and off only all together") is { } festivalDocument)
+            festivals = FestivalColumns.MapFestivals(festivalDocument, Columns(FestivalColumns.Layout, festivalDocument).As<FestivalTableColumns>());
+
         IReadOnlyList<TalentTreeDefinition> talentTrees = [];
         if (LoadOptional("tables/spell_talent.tbl", "there are no talents") is { } spellTalentDocument
             && LoadOptional("tables/character_class.tbl", "there are no talents") is { } characterClassDocument)
@@ -578,6 +582,7 @@ public static class PackageImporter
         File.WriteAllText(Path.Combine(outDirectory, "storageUpgrades.json"), JsonSerializer.Serialize(storageUpgrades, options));
         File.WriteAllText(Path.Combine(outDirectory, "staticObjectTypes.json"), JsonSerializer.Serialize(staticObjectTypes, options));
         File.WriteAllText(Path.Combine(outDirectory, "talentTrees.json"), JsonSerializer.Serialize(talentTrees, options));
+        File.WriteAllText(Path.Combine(outDirectory, FestivalDefinition.Dataset + ".json"), JsonSerializer.Serialize(festivals, options));
         // Only newer builds ship the table; older packages keep no trace of it.
         var dungeonRewardsFile = dungeonRewardDocument is not null ? "dungeonRewards.json" : null;
         if (dungeonRewardsFile is not null)
@@ -610,6 +615,7 @@ public static class PackageImporter
             ["storageUpgrades"] = "storageUpgrades.json",
             ["staticObjectTypes"] = "staticObjectTypes.json",
             ["talentTrees"] = "talentTrees.json",
+            [FestivalDefinition.Dataset] = FestivalDefinition.Dataset + ".json",
         };
         if (dungeonRewardsFile is not null)
         {

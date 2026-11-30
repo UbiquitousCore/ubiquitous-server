@@ -67,17 +67,18 @@ wrote, one `NAME=value` per line, and take effect when the server restarts:
 `docker compose restart server`, or **Restart server** on the admin page. The
 address and ports (`UBIQUITOUS_SITE`, `UBIQUITOUS_HTTP_PORT`,
 `UBIQUITOUS_HTTPS_PORT`) need `docker compose up -d` instead. For
-example, to turn the seasonal festival items on and run ten bots:
+example, to put Halloween out and run ten bots:
 
 ```
-UBIQUITOUS_FESTIVAL_CONTENT_ENABLED=true
+UBIQUITOUS_FESTIVALS=12
 UBIQUITOUS_MODULE_PLAYERBOTS_ENABLED=true
 UBIQUITOUS_MODULE_PLAYERBOTS_RANDOM_BOT_COUNT=10
 ```
 
 | Setting | Default | Does |
 |---|---|---|
-| `UBIQUITOUS_FESTIVAL_CONTENT_ENABLED` | `false` | winter solstice and anniversary scenery, creatures and items |
+| `UBIQUITOUS_FESTIVALS` | `none` | the seasonal events whose scenery and creatures are out: `none`, `all`, or festival ids such as `9,12`; the admin page lists them by name |
+| `UBIQUITOUS_FESTIVAL_CONTENT_ENABLED` | `false` | older switch: `true` shows every festival while `UBIQUITOUS_FESTIVALS` is unset |
 | `UBIQUITOUS_XP_RATE` | `1` | multiplies all experience gained (`1.5` is 1.5x) |
 | `UBIQUITOUS_EXHAUSTION_LIMIT` | `100` | Legend exhaustion a player can build up before the daily reset |
 | `UBIQUITOUS_PLAYER_DAMAGE_RATE` | `1` | multiplies the damage players deal |

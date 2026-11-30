@@ -43,35 +43,50 @@ public sealed class ServerContentLoader(
                 pair => pair.Value with { MaxHealth = rates.ScaleCreatureHealth(pair.Value.MaxHealth) }),
     };
 
-    public static IReadOnlyList<CreatureSpawnDefinition> FilterFestiveCreatures(
-        IReadOnlyList<CreatureSpawnDefinition> spawns, bool enabled, IReadOnlyList<uint>? festive)
+    // The entries kept hidden: those of seasonal festivals the host has not switched on. A host's own
+    // entry list, or the built-in 1.1.4 lists when the package names no festival, holds entries of no
+    // known festival, shown only when every festival is.
+    public static IReadOnlySet<uint> HiddenFestiveEntries(
+        FestivalSelection shown, IReadOnlyList<uint>? listed, IEnumerable<(uint Entry, uint Festival)>? named,
+        IReadOnlyList<uint> builtIn)
     {
-        if (enabled || festive is not { Count: > 0 }) return spawns;
-        return [.. spawns.Where(spawn => !festive.Contains(spawn.CreatureEntryId))];
+        if (listed is not null) return shown.Every ? new HashSet<uint>() : listed.ToHashSet();
+        var seasonal = named?.Where(pair => FestivalIds.IsSeasonal(pair.Festival)).ToList();
+        if (seasonal is { Count: > 0 })
+            return seasonal.Where(pair => !shown.Shows(pair.Festival)).Select(pair => pair.Entry).ToHashSet();
+        return shown.Every ? new HashSet<uint>() : builtIn.ToHashSet();
     }
 
+    public static IReadOnlyList<CreatureSpawnDefinition> FilterFestiveCreatures(
+        IReadOnlyList<CreatureSpawnDefinition> spawns, IReadOnlySet<uint> hidden) =>
+        hidden.Count == 0 ? spawns : [.. spawns.Where(spawn => !hidden.Contains(spawn.CreatureEntryId))];
+
     public static IReadOnlyList<StaticObjectSpawnDefinition> FilterFestiveSpawns(
-        IReadOnlyList<StaticObjectSpawnDefinition> spawns, bool enabled, IReadOnlyList<uint>? festive)
-    {
-        if (enabled || festive is not { Count: > 0 }) return spawns;
-        return [.. spawns.Where(spawn => !festive.Contains(spawn.EntryId))];
-    }
+        IReadOnlyList<StaticObjectSpawnDefinition> spawns, IReadOnlySet<uint> hidden) =>
+        hidden.Count == 0 ? spawns : [.. spawns.Where(spawn => !hidden.Contains(spawn.EntryId))];
 
     private IReadOnlyList<CreatureSpawnDefinition> LoadCreatureSpawns()
     {
         var loaded = LoadOptional("creature spawns", cat => cat.LoadCreatureSpawns())
             ?? DevelopmentFixtures.CreatureSpawns;
-        var seasonal = LoadOptional("creatures", cat => cat.LoadCreatures())?
-            .Where(creature => FestivalIds.IsSeasonal(creature.FestivalId))
-            .Select(creature => creature.EntryId)
-            .ToArray();
-        var kept = FilterFestiveCreatures(
-            loaded,
-            options.FestivalContentEnabled,
-            options.FestivalCreatureEntries ?? NonEmpty(seasonal) ?? FestivalContent.CreatureEntries);
+        var named = LoadOptional("creatures", cat => cat.LoadCreatures())?
+            .Select(creature => (creature.EntryId, creature.FestivalId));
+        var kept = FilterFestiveCreatures(loaded, HiddenFestiveEntries(
+            options.FestivalsShown, options.FestivalCreatureEntries, named, FestivalContent.CreatureEntries));
+        LogFestivals();
         if (kept.Count != loaded.Count)
             logger.LogInformation("Festive creatures off: {Count} spawn(s) hidden", loaded.Count - kept.Count);
         return kept;
+    }
+
+    private void LogFestivals()
+    {
+        var shown = options.FestivalsShown;
+        var names = LoadOptional("festivals", cat => cat.LoadFestivals())?.ToDictionary(festival => festival.Id, festival => festival.Name);
+        var which = shown.Every || shown.Ids.Count == 0
+            ? shown.ToString()
+            : string.Join(", ", shown.Ids.Order().Select(id => names?.GetValueOrDefault(id) is { } name ? $"{id} ({name})" : $"{id}"));
+        logger.LogInformation("Festivals shown: {Festivals}", which);
     }
 
     private (IReadOnlyList<StaticObjectSpawnDefinition> Shown, IReadOnlyList<StaticObjectSpawnDefinition> Hidden)
@@ -79,14 +94,9 @@ public sealed class ServerContentLoader(
     {
         var spawns = LoadOptional("static object spawns", cat => cat.LoadStaticObjectSpawns())
             ?? DevelopmentFixtures.StaticObjectSpawns;
-        var seasonal = types?
-            .Where(type => FestivalIds.IsSeasonal(type.Festival))
-            .Select(type => type.Entry)
-            .ToArray();
-        var shown = FilterFestiveSpawns(
-            spawns,
-            options.FestivalContentEnabled,
-            options.FestivalStaticEntries ?? NonEmpty(seasonal) ?? FestivalContent.StaticObjectEntries);
+        var shown = FilterFestiveSpawns(spawns, HiddenFestiveEntries(
+            options.FestivalsShown, options.FestivalStaticEntries, types?.Select(type => (type.Entry, type.Festival)),
+            FestivalContent.StaticObjectEntries));
         if (shown.Count == spawns.Count) return (shown, []);
 
         var shownIds = shown.Select(spawn => spawn.Id).ToHashSet();
@@ -306,9 +316,6 @@ public sealed class ServerContentLoader(
 
     private static HashSet<uint>? EntriesOfType(IReadOnlyList<StaticObjectTypeDefinition>? types, uint type) =>
         types?.Where(definition => definition.Type == type).Select(definition => definition.Entry).ToHashSet();
-
-    private static IReadOnlyList<uint>? NonEmpty(IReadOnlyList<uint>? entries) =>
-        entries is { Count: > 0 } ? entries : null;
 
     private static IReadOnlyDictionary<uint, SpellDefinition> WithOperatorSpells(
         IReadOnlyDictionary<uint, SpellDefinition> loaded,

@@ -36,5 +36,6 @@ public static class TableLayouts
         LootColumns.GroupLayout,
         LootColumns.ItemLayout,
         DungeonRewardColumns.Layout,
+        FestivalColumns.Layout,
     ];
 }

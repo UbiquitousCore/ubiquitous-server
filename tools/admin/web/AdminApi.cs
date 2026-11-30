@@ -112,6 +112,8 @@ public static class AdminApi
 
         gm.MapGet("/items", (string? search, AdminService admin) => Results.Ok(admin.SearchItems(search ?? "")));
 
+        gm.MapGet("/festivals", (AdminService admin) => Results.Ok(admin.Festivals()));
+
         gm.MapGet("/settings", (AdminService admin) => Results.Ok(admin.Settings().Select(view => new
         {
             name = view.Setting.Name,

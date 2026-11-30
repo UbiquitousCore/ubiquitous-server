@@ -70,6 +70,14 @@ public interface IItemCatalog
     IReadOnlyList<AdminItem> Search(string text, int limit);
 }
 
+public sealed record AdminFestival(uint Id, string Name);
+
+// The seasonal festivals the imported game data names, for the page to switch on one by one.
+public interface IFestivalCatalog
+{
+    IReadOnlyList<AdminFestival> Seasonal { get; }
+}
+
 public interface IOnlinePlayers
 {
     // Names of characters in the world now; null when the game server cannot be asked.

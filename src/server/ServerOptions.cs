@@ -13,6 +13,7 @@ public sealed record ServerOptions(
     string LogLevel,
     string? PostgresConnectionString = null,
     bool FestivalContentEnabled = false,
+    FestivalSelection? Festivals = null,
     IReadOnlyList<uint>? FestivalStaticEntries = null,
     IReadOnlyList<uint>? FestivalCreatureEntries = null,
     IReadOnlyList<int>? DisabledRaces = null,
@@ -40,6 +41,10 @@ public sealed record ServerOptions(
     // Mendel is closed through 1.x: before 1.1.4 there is no such race, and 1.1.4's
     // race button is unnamed and its starting land has no zones. From 2.2.0 the
     // build names the race, so unless the host says otherwise every race is open.
+    // The festivals shown: UBIQUITOUS_FESTIVALS when set, else every one or none by the older switch.
+    public FestivalSelection FestivalsShown =>
+        Festivals ?? (FestivalContentEnabled ? FestivalSelection.All : FestivalSelection.Nothing);
+
     public IReadOnlyList<int> DisabledRacesFor(string? gameVersion) =>
         DisabledRaces ?? (DataManifest.PlaysAsSeen(gameVersion) ? [PlayerRaceIds.Mendel] : []);
 
@@ -98,6 +103,8 @@ public sealed record ServerOptions(
             }),
         new("festivalContentEnabled", "UBIQUITOUS_FESTIVAL_CONTENT_ENABLED", ["--festival-content"],
             (options, value, name) => options with { FestivalContentEnabled = ParseBool(value, name) }),
+        new("festivals", "UBIQUITOUS_FESTIVALS", ["--festivals"],
+            (options, value, name) => options with { Festivals = FestivalSelection.Parse(value, name) }),
         new("festivalStaticEntries", "UBIQUITOUS_FESTIVAL_STATIC_ENTRIES", ["--festival-static-entries"],
             (options, value, name) => options with { FestivalStaticEntries = ParseEntryList(value, name) }),
         new("festivalCreatureEntries", "UBIQUITOUS_FESTIVAL_CREATURE_ENTRIES", ["--festival-creature-entries"],

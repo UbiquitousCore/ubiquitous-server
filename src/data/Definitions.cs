@@ -405,6 +405,12 @@ public static class OperatorSpells
     public static readonly IReadOnlyList<uint> All = [Finish, Restore];
 }
 
+// A festival as the build's own `festival` table names it.
+public sealed record FestivalDefinition(uint Id, string Name)
+{
+    public const string Dataset = "festivals";
+}
+
 public static class FestivalIds
 {
     public const uint None = 0;

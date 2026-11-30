@@ -16,6 +16,7 @@ builder.Services.AddHttpClient(Options.DefaultName, http => http.Timeout = TimeS
 builder.Services.AddSingleton<IAccountDirectory>(new ServerAccounts(connection.Accounts));
 var items = new PackageItems(options.DataDirectory);
 builder.Services.AddSingleton<IItemCatalog>(items);
+builder.Services.AddSingleton<IFestivalCatalog>(new PackageFestivals(options.DataDirectory));
 builder.Services.AddSingleton<ICharacterDirectory>(new ServerCharacters(connection.Characters, connection.Inventory, items));
 builder.Services.AddSingleton<IOnlinePlayers>(services =>
     new ServerOnline(services.GetRequiredService<IHttpClientFactory>().CreateClient(), new Uri(options.ServerUrl, "online"), options.AdminTokenFile));

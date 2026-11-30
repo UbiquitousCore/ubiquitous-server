@@ -31,7 +31,7 @@ public sealed class AdminServiceTests : IDisposable
         var items = new PackageItems(package);
         _admin = new AdminService(
             _accounts, new ServerCharacters(_characters, _inventory, items),
-            new EnvFileSettings(Path.Combine(_folder.FullName, ".env")), new FixedStatus(), _control, items, _online);
+            new EnvFileSettings(Path.Combine(_folder.FullName, ".env")), new FixedStatus(), _control, items, _online, new PackageFestivals(package));
     }
 
     public void Dispose() => _folder.Delete(recursive: true);
@@ -142,11 +142,40 @@ public sealed class AdminServiceTests : IDisposable
         DataManifestJson.Save(DataManifestJson.Load(path) with { GameVersion = "4.2.21", LevelCap = 75 }, path);
         var admin = new AdminService(
             _accounts, new ServerCharacters(_characters, _inventory, new PackageItems(package)),
-            new EnvFileSettings(Path.Combine(_folder.FullName, ".env")), new FixedStatus(), _control, new PackageItems(package), _online);
+            new EnvFileSettings(Path.Combine(_folder.FullName, ".env")), new FixedStatus(), _control, new PackageItems(package), _online, new PackageFestivals(package));
 
         Assert.Equal(CharacterChange.BadLevel, await admin.EditCharacterAsync("c1", new CharacterEdit(Level: 76)));
         Assert.Equal(CharacterChange.Done, await admin.EditCharacterAsync("c1", new CharacterEdit(Level: 75)));
         Assert.Equal(75, (await admin.CharacterAsync("c1"))!.Value.Detail.LevelCap);
+    }
+
+    [Fact]
+    public void AnOlderPackage_OffersOnly114sTwoFestivals()
+    {
+        Assert.Equal(["Winter Solstice", "Anniversary"], _admin.Festivals().Select(festival => festival.Name));
+    }
+
+    [Fact]
+    public void APackageNamingItsFestivals_OffersTheSeasonalOnesOnly()
+    {
+        var package = Path.Combine(_folder.FullName, "package");
+        DataPackageWriter.WriteDataset(package, FestivalDefinition.Dataset, new[]
+        {
+            new FestivalDefinition(12, "Halloween"), new FestivalDefinition(3, "EP1"), new FestivalDefinition(9, "Easter Day"),
+        });
+
+        Assert.Equal([9u, 12u], new PackageFestivals(package).Seasonal.Select(festival => festival.Id));
+    }
+
+    [Theory]
+    [InlineData("none", true)]
+    [InlineData("all", true)]
+    [InlineData("7, 12", true)]
+    [InlineData("halloween", false)]
+    [InlineData("0", false)]
+    public void TheFestivalsSetting_TakesNoneAllOrIds(string value, bool fine)
+    {
+        Assert.Equal(fine, SettingCatalog.Problem(SettingCatalog.Find("UBIQUITOUS_FESTIVALS")!, value) is null);
     }
 
     [Fact]

@@ -591,6 +591,9 @@ public sealed class DataCatalog
         return routes;
     }
 
+    public IReadOnlyList<FestivalDefinition> LoadFestivals() =>
+        LoadDefinitions<FestivalDefinition>(FestivalDefinition.Dataset, "festivals");
+
     public IReadOnlyList<StorageUpgradeDefinition> LoadStorageUpgrades() =>
         LoadDefinitions<StorageUpgradeDefinition>("storageUpgrades", "storage upgrades");
 
@@ -855,6 +858,11 @@ public sealed class DataCatalog
                     throw new InvalidDataException(
                         $"Dataset '{dataset}' contains storage upgrade {id} that does not raise capacity.");
                 }
+            }
+            else if (value is FestivalDefinition festival)
+            {
+                id = festival.Id;
+                name = festival.Name;
             }
             else if (value is QuestItemSourceDefinition source)
             {

@@ -171,8 +171,9 @@ comes from is in `PROVENANCE.md`.
 - **Corpses**: 150 s with loot, 30 s empty (emptying brings the end forward,
   never later). One deadline per corpse on the map. Respawn after a random time
   between the creature's own minimum and maximum, or 30 s.
-- With festival content off, seasonal creatures and props are left out and the
-  hidden props listed in `world.hiddenObjects`.
+- Seasonal creatures and props of a festival the host has not put out
+  (`UBIQUITOUS_FESTIVALS`: none, all, or ids) are left out, and the hidden
+  props listed in `world.hiddenObjects`.
 - The operator's rates multiply, from 1: `xpRate` every experience grant (kills,
   party shares, quests), `creatureHealthRate` every creature's health once at
   load (never below 1), `playerDamageRate` and `creatureDamageRate` damage by
