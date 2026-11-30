@@ -413,8 +413,12 @@ public static class FestivalIds
 
     public const uint Expansion1 = 3;
 
-    public static bool IsSeasonal(uint festival) =>
-        festival is WinterSolstice or Anniversary;
+    // Festivals that are standing content, not a date on the calendar: expansions, world bosses and
+    // dungeons, a story line and an exchange. The ids mean the same in every build that has them.
+    private static readonly HashSet<uint> StandingContent = [Expansion1, 5, 16, 17, 18, 22, 23, 24, 25, 26];
+
+    // Every other festival is a seasonal event, hidden unless the host turns festivals on.
+    public static bool IsSeasonal(uint festival) => festival != None && !StandingContent.Contains(festival);
 }
 
 public static class StaticObjectTypes
