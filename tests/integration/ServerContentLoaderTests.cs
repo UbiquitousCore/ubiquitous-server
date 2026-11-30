@@ -169,6 +169,37 @@ public sealed class ServerContentLoaderTests
     }
 
     [Fact]
+    public void ThePackagesBuild_ReachesTheSessions_WithTheShapesItsImportKept()
+    {
+        var package = Directory.CreateTempSubdirectory("ubiquitous-package-");
+        try
+        {
+            var catalog = LaterBuild(package);
+            File.WriteAllText(Path.Combine(package.FullName, DataBuild.FileName),
+                """{"tables": [{"name": "tables/items.tbl", "rows": 7, "format": "uus"}]}""");
+
+            var build = new ServerContentLoader(catalog, ServerOptions.Defaults, NullLogger.Instance, ContentDirectory.Find())
+                .Load().Build;
+
+            Assert.Equal(catalog.Manifest.GameVersion, build.GameVersion);
+            Assert.Equal(["items"], build.Differences([new TableShape("items", 8, "uus")]));
+        }
+        finally
+        {
+            package.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WithNoDataPackage_TheBuildIsUnknown()
+    {
+        var build = new ServerContentLoader(null, ServerOptions.Defaults, NullLogger.Instance, ContentDirectory.Find())
+            .Load().Build;
+
+        Assert.Same(DataBuild.Unknown, build);
+    }
+
+    [Fact]
     public void ALaterBuild_StartsItsCharactersWithItsOwnSpells_AndOpensMendel()
     {
         var package = Directory.CreateTempSubdirectory("ubiquitous-package-");
