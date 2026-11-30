@@ -153,13 +153,21 @@ public sealed class ServerContentLoader(
 
         var travelLoaded = stops is not null && routes is not null;
 
-        if (ScriptedContent.Problems(fallback.ScriptBindings, fallback.Dungeons).FirstOrDefault() is { } scriptProblem)
-            throw new InvalidDataException(scriptProblem);
+        if (AuthoredContent.Problems(fallback.ScriptBindings, fallback.Dungeons, fallback.MapGates, fallback.DungeonBarriers,
+                fallback.DungeonSummons).FirstOrDefault() is { } authoredProblem)
+            throw new InvalidDataException(authoredProblem);
+        var version = catalog.Manifest.GameVersion;
         var creaturesHere = creatures ?? fallback.Creatures;
-        var scripted = VersionedContent.For(fallback.ScriptBindings, catalog.Manifest.GameVersion, binding => binding.CreatureEntry,
-            binding => ScriptedContent.StillNamed(creaturesHere, binding.CreatureEntry, binding.CreatureName));
-        var dungeons = VersionedContent.For(fallback.Dungeons, catalog.Manifest.GameVersion, dungeon => dungeon.Key,
-            dungeon => ScriptedContent.Fits(dungeon, creaturesHere));
+        var mapsHere = (maps ?? fallback.Maps).Keys.ToHashSet();
+        var scripted = VersionedContent.For(fallback.ScriptBindings, version, binding => binding.CreatureEntry,
+            binding => AuthoredContent.StillNamed(creaturesHere, binding.CreatureEntry, binding.CreatureName));
+        var dungeons = VersionedContent.For(fallback.Dungeons, version, dungeon => dungeon.Key,
+            dungeon => AuthoredContent.Fits(dungeon, creaturesHere));
+        var gates = VersionedContent.For(fallback.MapGates, version, gate => gate.Key, gate => AuthoredContent.Fits(gate, mapsHere));
+        var barriers = VersionedContent.For(fallback.DungeonBarriers, version, barrier => barrier.Id,
+            barrier => AuthoredContent.Fits(barrier, mapsHere));
+        var summons = VersionedContent.For(fallback.DungeonSummons, version, summon => summon.Key,
+            summon => AuthoredContent.Fits(summon, mapsHere, creaturesHere));
         if (scripted.Count < fallback.ScriptBindings.Count(binding => binding.GameVersions is null))
             logger.LogInformation("Creature scripts: {Bound} bound for game version {GameVersion}; the rest name creatures this version has not",
                 scripted.Count, GameVersions.PlaysAs(catalog.Manifest.GameVersion));
@@ -183,6 +191,9 @@ public sealed class ServerContentLoader(
             Creatures = creaturesHere,
             CreatureScripts = scripted.ToDictionary(binding => binding.CreatureEntry, binding => binding.Script),
             Dungeons = dungeons,
+            MapGates = gates,
+            DungeonBarriers = barriers,
+            DungeonSummons = summons,
             Npcs = npcs ?? fallback.Npcs,
             Quests = quests ?? fallback.Quests,
             QuestRewards = rewards ?? fallback.QuestRewards,

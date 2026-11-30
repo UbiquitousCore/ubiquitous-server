@@ -147,8 +147,13 @@ public sealed record MapGateDefinition(
     float DestinationZ,
     float DestinationYaw,
     bool IsDungeonEntrance = false,
-    bool IsDungeonExit = false)
+    bool IsDungeonExit = false,
+    string? Id = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
 {
+    public string Key => Id ?? $"gate {SourceMapId}:{SourceMinX},{SourceMinZ}->{DestinationMapId}";
+
     public bool Contains(float x, float z) =>
         x >= SourceMinX && x <= SourceMaxX && z >= SourceMinZ && z <= SourceMaxZ;
 
@@ -200,7 +205,13 @@ public sealed record DungeonSummonDefinition(
     float Z,
     float Yaw = 0,
     string? Notice = null,
-    TimeSpan Delay = default);
+    TimeSpan Delay = default,
+    string? Id = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
+{
+    public string Key => Id ?? $"summon {MapId}:{CreatureEntryId}";
+}
 
 public sealed record DungeonBarrierDefinition(
     string Id,
@@ -210,7 +221,9 @@ public sealed record DungeonBarrierDefinition(
     float MinZ,
     float MaxZ,
     string OpenedBy,
-    IReadOnlyList<string>? Models = null)
+    IReadOnlyList<string>? Models = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
 {
     public IReadOnlyList<string> ModelNames => Models ?? [];
 
@@ -259,9 +272,11 @@ public sealed record CreatureScriptBinding(
     IReadOnlyList<string>? GameVersions = null,
     bool Absent = false) : IVersioned;
 
-public static class ScriptedContent
+// The hand-written content `VersionedContent` resolves per game version, and how a 1.1.4 entry knows it
+// still fits another version.
+public static class AuthoredContent
 {
-    // A 1.1.4 binding or dungeon fits another version when its entries still carry their 1.1.4 names there.
+    // A script binding or a dungeon's rules: their creatures keep their 1.1.4 names there.
     public static bool StillNamed(IReadOnlyDictionary<uint, CreatureDefinition> creatures, uint entry, string name) =>
         creatures.TryGetValue(entry, out var creature)
         && string.Equals(creature.NameKey.Trim(), name.Trim(), StringComparison.Ordinal);
@@ -270,12 +285,29 @@ public static class ScriptedContent
         dungeon.BossNames is { } names && names.Count == dungeon.BossEntryIds.Count
         && dungeon.BossEntryIds.Select((entry, index) => StillNamed(creatures, entry, names[index])).All(named => named);
 
+    // Doors, gates and summons are laid out on maps that seldom change: they fit wherever the maps
+    // (and the creature) they name are there.
+    public static bool Fits(MapGateDefinition gate, IReadOnlySet<ushort> maps) =>
+        maps.Contains(gate.SourceMapId) && maps.Contains(gate.DestinationMapId);
+
+    public static bool Fits(DungeonBarrierDefinition barrier, IReadOnlySet<ushort> maps) => maps.Contains(barrier.MapId);
+
+    public static bool Fits(DungeonSummonDefinition summon, IReadOnlySet<ushort> maps, IReadOnlyDictionary<uint, CreatureDefinition> creatures) =>
+        maps.Contains(summon.MapId) && creatures.ContainsKey(summon.CreatureEntryId);
+
     public static IReadOnlyList<string> Problems(
-        IReadOnlyList<CreatureScriptBinding> bindings, IReadOnlyList<DungeonDefinition> dungeons) =>
+        IReadOnlyList<CreatureScriptBinding> bindings,
+        IReadOnlyList<DungeonDefinition> dungeons,
+        IReadOnlyList<MapGateDefinition> gates,
+        IReadOnlyList<DungeonBarrierDefinition> barriers,
+        IReadOnlyList<DungeonSummonDefinition> summons) =>
     [
         .. VersionedContent.Problems(bindings, binding => binding.CreatureEntry,
             binding => $"the {binding.Script} binding of creature {binding.CreatureEntry}"),
         .. VersionedContent.Problems(dungeons, dungeon => dungeon.Key, dungeon => $"dungeon {dungeon.Key}"),
+        .. VersionedContent.Problems(gates, gate => gate.Key, gate => gate.Key),
+        .. VersionedContent.Problems(barriers, barrier => barrier.Id, barrier => $"door {barrier.Id}"),
+        .. VersionedContent.Problems(summons, summon => summon.Key, summon => summon.Key),
     ];
 }
 

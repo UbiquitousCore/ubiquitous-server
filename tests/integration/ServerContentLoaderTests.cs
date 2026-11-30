@@ -215,6 +215,9 @@ public sealed class ServerContentLoaderTests
 
             Assert.Equal(GameContent.Development.CreatureScripts, game.CreatureScripts);
             Assert.Equal(GameContent.Development.Dungeons, game.Dungeons);
+            Assert.Equal(GameContent.Development.MapGates, game.MapGates);
+            Assert.Equal(GameContent.Development.DungeonBarriers, game.DungeonBarriers);
+            Assert.Equal(GameContent.Development.DungeonSummons, game.DungeonSummons);
         }
         finally
         {
@@ -223,10 +226,39 @@ public sealed class ServerContentLoaderTests
     }
 
     [Fact]
-    public void TheScriptBindingsAndDungeonsAsWritten_GiveEachVersionOneAnswerPerCreatureAndDungeon()
+    public void TheAuthoredContentAsWritten_GivesEachVersionOneAnswerPerKey()
     {
-        Assert.Empty(ScriptedContent.Problems(GameContent.Development.ScriptBindings, GameContent.Development.Dungeons));
-        Assert.Equal(GameContent.Development.CreatureScripts.Count, GameContent.Development.ScriptBindings.Count);
+        var content = GameContent.Development;
+
+        Assert.Empty(AuthoredContent.Problems(
+            content.ScriptBindings, content.Dungeons, content.MapGates, content.DungeonBarriers, content.DungeonSummons));
+        Assert.Equal(content.CreatureScripts.Count, content.ScriptBindings.Count);
+    }
+
+    [Fact]
+    public void ALaterVersion_KeepsTheDoorsGatesAndSummonsOfMapsItHas_AndDropsTheRest()
+    {
+        var package = Directory.CreateTempSubdirectory("ubiquitous-package-");
+        try
+        {
+            var catalog = WithPrisonCreatures(package, LaterBuild(package), "4.2.21");
+            var datasets = new Dictionary<string, string>(catalog.Manifest.Datasets);
+            Write(package, datasets, "maps", new MapDefinition[] { new(1, "land"), new(13, "town"), new(14, "jail") });
+            catalog = new DataCatalog(catalog.Manifest with { Datasets = datasets }, package.FullName);
+
+            var game = new ServerContentLoader(catalog, ServerOptions.Defaults, NullLogger.Instance, ContentDirectory.Find())
+                .Load().Game;
+
+            Assert.Equal(["prison.inner-hall"], game.DungeonBarriers.Select(barrier => barrier.Id));
+            Assert.DoesNotContain(game.MapGates, gate => gate.SourceMapId == GameContent.RelicsKeyMap
+                || gate.DestinationMapId == GameContent.RelicsKeyMap);
+            Assert.Contains(game.MapGates, gate => gate.DestinationMapId == 14);
+            Assert.Equal([2667u], game.DungeonSummons.Select(summon => summon.CreatureEntryId));
+        }
+        finally
+        {
+            package.Delete(recursive: true);
+        }
     }
 
     [Fact]
