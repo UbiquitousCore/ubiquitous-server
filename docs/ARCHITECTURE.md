@@ -60,6 +60,13 @@ creature it is bound to, so a script holds no state; a fight remembers things
 through marks the engine hands back each turn. `ScriptRegistry` binds content
 to scripts by name, because game cannot reference the scripts project.
 
+Hand-written content keyed by game ids (patrol routes, creature script
+bindings, dungeon rules) is written against 1.1.4 and is the base for every
+game version; `VersionedContent` picks what applies in one version. A base
+entry applies elsewhere only while it still fits (its patrol still stands
+there, its creatures keep their 1.1.4 names), and an entry naming versions
+replaces it, or marks it absent, there.
+
 ## Modules
 
 `modules/<name>/` holds optional features built into the server; see

@@ -265,9 +265,11 @@ public sealed partial record GameContent
                 IsDungeonExit: true),
             .. RelicsKeyGates,
         ],
-        Dungeons: [new DungeonDefinition(14, "The Prison", [9401]),
-            new DungeonDefinition(14, "The Prison", [2666, 2668, 2667], PrisonLegend),
-            new DungeonDefinition(RelicsKeyMap, "Relic's Key", [2619, 2620, 2621], RelicsKeyLegend)],
+        Dungeons: [new DungeonDefinition(14, "The Prison", [9401], Id: "prison.development"),
+            new DungeonDefinition(14, "The Prison", [2666, 2668, 2667], PrisonLegend, Id: "prison",
+                BossNames: ["Executioner of Knahswahs", "Ariel", "Cosmo"]),
+            new DungeonDefinition(RelicsKeyMap, "Relic's Key", [2619, 2620, 2621], RelicsKeyLegend, Id: "relicsKey",
+                BossNames: ["Hathraad", "Kermode", "Alr-Rahjil"])],
         DungeonBarriers:
         [
             new DungeonBarrierDefinition(
@@ -277,24 +279,7 @@ public sealed partial record GameContent
                 OpenedBy: "boss.2668.down",
                 Models: ["dungeon_door01"]),
         ],
-        CreatureScripts: new Dictionary<uint, string>(RelicsKeyScripts)
-        {
-            [2666] = "boss.executioner",
-            [2668] = "boss.ariel",
-            [2667] = "boss.cosmo",
-            [2672] = "inmate.fleshGolem",
-            [2673] = "inmate.rottenJailHound",
-            [2674] = "inmate.boneGolem",
-            [2675] = "inmate.humanPrisoner",
-            [2676] = "inmate.viciousOrcPrisoner",
-            [2677] = "inmate.rottenFleshGolem",
-            [2678] = "inmate.elfPrisoner",
-            [2679] = "inmate.viciousHumanPrisoner",
-            [2688] = "inmate.viciousElfPrisoner",
-            [2690] = "inmate.humanPrisonerCapo",
-            [2703] = "npc.andare",
-            [1226] = "creature.trainingDummy",
-        },
+        CreatureScripts: ScriptBindingsAsWritten.ToDictionary(binding => binding.CreatureEntry, binding => binding.Script),
         DungeonSummons:
         [
             new DungeonSummonDefinition(
@@ -321,5 +306,27 @@ public sealed partial record GameContent
         },
         SpellReach = RelicsKeyReach,
         RitualSites = [RelicsKeyRitualSite],
+        ScriptBindings = ScriptBindingsAsWritten,
     };
+
+    // Each binding names its creature's 1.1.4 name, read from the operator's 1.1.4 creature table.
+    private static IReadOnlyList<CreatureScriptBinding> ScriptBindingsAsWritten =>
+    [
+        new(2666, "boss.executioner", "Executioner of Knahswahs"),
+        new(2668, "boss.ariel", "Ariel"),
+        new(2667, "boss.cosmo", "Cosmo"),
+        new(2672, "inmate.fleshGolem", "Flesh Golem"),
+        new(2673, "inmate.rottenJailHound", "Rotten Jail Hound"),
+        new(2674, "inmate.boneGolem", "Bone Golem"),
+        new(2675, "inmate.humanPrisoner", "Human Prisoner"),
+        new(2676, "inmate.viciousOrcPrisoner", "Vicious Orc Prisoner"),
+        new(2677, "inmate.rottenFleshGolem", "Rotten Flesh Golem"),
+        new(2678, "inmate.elfPrisoner", "Elf Prisoner"),
+        new(2679, "inmate.viciousHumanPrisoner", "Vicious Human Prisoner"),
+        new(2688, "inmate.viciousElfPrisoner", "Vicious Elf Prisoner"),
+        new(2690, "inmate.humanPrisonerCapo", "Human Prisoner Capo"),
+        new(2703, "npc.andare", "Andare"),
+        new(1226, "creature.trainingDummy", "Dummy"),
+        .. RelicsKeyScripts,
+    ];
 }

@@ -83,8 +83,12 @@ public sealed partial record GameContent(
     public IReadOnlyList<StaticObjectSpawnDefinition> HiddenStaticObjects { get; init; } =
         HiddenStaticObjects ?? [];
 
+    // Which script drives which creature in this package's game version, resolved from `ScriptBindings`.
     public IReadOnlyDictionary<uint, string> CreatureScripts { get; init; } =
         CreatureScripts ?? new Dictionary<uint, string>();
+
+    // The bindings as written, for every game version.
+    public IReadOnlyList<CreatureScriptBinding> ScriptBindings { get; init; } = [];
 
     public IReadOnlySet<int> PlayableRaces { get; init; } = PlayerRaceIds.All;
 

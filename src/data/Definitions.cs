@@ -235,11 +235,49 @@ public sealed record LegendCounterparts(
     IReadOnlyDictionary<uint, uint> Creatures,
     IReadOnlyDictionary<uint, uint> Spells);
 
+// `BossNames` are the bosses' 1.1.4 names, by which a 1.1.4 dungeon knows its bosses are still there in
+// another version; `Id` keys an entry that replaces it there. See `VersionedContent`.
 public sealed record DungeonDefinition(
     ushort MapId,
     string Name,
     IReadOnlyList<uint> BossEntryIds,
-    LegendCounterparts? Legend = null);
+    LegendCounterparts? Legend = null,
+    string? Id = null,
+    IReadOnlyList<string>? BossNames = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
+{
+    public string Key => Id ?? $"{MapId}:{Name}:{string.Join(',', BossEntryIds)}";
+}
+
+// A creature's script, bound by its entry. `CreatureName` is the creature's 1.1.4 name, by which a
+// 1.1.4 binding knows its entry still names that creature in another version. See `VersionedContent`.
+public sealed record CreatureScriptBinding(
+    uint CreatureEntry,
+    string Script,
+    string CreatureName,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned;
+
+public static class ScriptedContent
+{
+    // A 1.1.4 binding or dungeon fits another version when its entries still carry their 1.1.4 names there.
+    public static bool StillNamed(IReadOnlyDictionary<uint, CreatureDefinition> creatures, uint entry, string name) =>
+        creatures.TryGetValue(entry, out var creature)
+        && string.Equals(creature.NameKey.Trim(), name.Trim(), StringComparison.Ordinal);
+
+    public static bool Fits(DungeonDefinition dungeon, IReadOnlyDictionary<uint, CreatureDefinition> creatures) =>
+        dungeon.BossNames is { } names && names.Count == dungeon.BossEntryIds.Count
+        && dungeon.BossEntryIds.Select((entry, index) => StillNamed(creatures, entry, names[index])).All(named => named);
+
+    public static IReadOnlyList<string> Problems(
+        IReadOnlyList<CreatureScriptBinding> bindings, IReadOnlyList<DungeonDefinition> dungeons) =>
+    [
+        .. VersionedContent.Problems(bindings, binding => binding.CreatureEntry,
+            binding => $"the {binding.Script} binding of creature {binding.CreatureEntry}"),
+        .. VersionedContent.Problems(dungeons, dungeon => dungeon.Key, dungeon => $"dungeon {dungeon.Key}"),
+    ];
+}
 
 public sealed record WaypointRouteStop(
     float X,

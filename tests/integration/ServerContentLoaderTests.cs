@@ -168,6 +168,67 @@ public sealed class ServerContentLoaderTests
             new DataManifest("test", "4.2.21", "hash", DateTimeOffset.UnixEpoch, datasets, LevelCap: 75), package.FullName);
     }
 
+    // The Prison's three bosses under their 1.1.4 names, and a 1.1.4 inmate's entry naming someone else.
+    private static DataCatalog WithPrisonCreatures(DirectoryInfo package, DataCatalog catalog, string gameVersion)
+    {
+        var datasets = new Dictionary<string, string>(catalog.Manifest.Datasets);
+        Write(package, datasets, "creatures", new CreatureDefinition[]
+        {
+            new(2666, "Executioner of Knahswahs", 30, 1000),
+            new(2668, "Ariel", 30, 1000),
+            new(2667, "Cosmo", 30, 1000),
+            new(2672, "Someone Else", 30, 1000),
+        });
+        return new DataCatalog(catalog.Manifest with { GameVersion = gameVersion, Datasets = datasets }, package.FullName);
+    }
+
+    [Fact]
+    public void ALaterVersion_BindsOnlyTheScriptsAndDungeonsWhoseCreaturesKeepTheir114Names()
+    {
+        var package = Directory.CreateTempSubdirectory("ubiquitous-package-");
+        try
+        {
+            var game = new ServerContentLoader(WithPrisonCreatures(package, LaterBuild(package), "4.2.21"),
+                ServerOptions.Defaults, NullLogger.Instance, ContentDirectory.Find()).Load().Game;
+
+            Assert.Equal("boss.executioner", game.CreatureScripts[2666]);
+            Assert.Equal("boss.cosmo", game.CreatureScripts[2667]);
+            Assert.False(game.CreatureScripts.ContainsKey(2672));
+            Assert.False(game.CreatureScripts.ContainsKey(2619));
+            Assert.Equal(["prison"], game.Dungeons.Select(dungeon => dungeon.Id));
+        }
+        finally
+        {
+            package.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A114Package_BindsEveryScriptAndDungeonAsWritten_WhateverItsNames()
+    {
+        var package = Directory.CreateTempSubdirectory("ubiquitous-package-");
+        try
+        {
+            var bare = new DataCatalog(new DataManifest("test", "1.1.4", "hash", DateTimeOffset.UnixEpoch, []), package.FullName);
+            var game = new ServerContentLoader(WithPrisonCreatures(package, bare, "1.1.4"),
+                ServerOptions.Defaults, NullLogger.Instance, ContentDirectory.Find()).Load().Game;
+
+            Assert.Equal(GameContent.Development.CreatureScripts, game.CreatureScripts);
+            Assert.Equal(GameContent.Development.Dungeons, game.Dungeons);
+        }
+        finally
+        {
+            package.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheScriptBindingsAndDungeonsAsWritten_GiveEachVersionOneAnswerPerCreatureAndDungeon()
+    {
+        Assert.Empty(ScriptedContent.Problems(GameContent.Development.ScriptBindings, GameContent.Development.Dungeons));
+        Assert.Equal(GameContent.Development.CreatureScripts.Count, GameContent.Development.ScriptBindings.Count);
+    }
+
     [Fact]
     public void ThePackagesBuild_ReachesTheSessions_WithTheShapesItsImportKept()
     {

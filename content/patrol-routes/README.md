@@ -1,21 +1,26 @@
 # Placed patrol routes
 
-One JSON file per map and game version. A route's `id` is the patrol route id in
-the spawn table's patrol column, and spawns naming it walk it; every other
-patrol walks a route generated around its spawn.
+One JSON file per map, holding every game version's routes for it. A route's
+`id` is the patrol route id in the spawn table's patrol column, and spawns
+naming it walk it; every other patrol walks a route generated around its spawn.
 
-`gameVersions` names the builds whose creatures the routes were recorded on. A
-server reads only the files naming the version it plays (1.1.4 for a package
-whose build is not known), since another build may move, rename or drop the
-patrols a route id names. A file without the field is 1.1.4's. A route saved
-from the editor names the server's version; a file of another version is never
-overwritten, so save that version's routes under a name of their own, such as
-`map-13-2-2-0.json`.
+**Versions.** A route with no `gameVersions` was recorded on 1.1.4 and is the
+base for every version. Another version walks it only while it still fits
+there: a spawn in that version's table names its id and stands within 20 yards
+of one of its stops. A route that names `gameVersions` replaces the base route
+of the same id in those versions, and one with `"absent": true` instead of
+stops says no route is placed there. Each version gets at most one route per
+id, so a patrol never has two; the server refuses to start, and the tests fail,
+on a second.
+
+The editor is sent the routes this server's version walks, untagged, and sends
+them back the same way. On 1.1.4 they become the base; on another version a
+route that differs from the base becomes that version's own, a base route left
+out is marked absent there, and the base is never changed.
 
 ```json
 {
   "mapId": 13,
-  "gameVersions": ["1.1.4"],
   "routes": [
     {
       "id": 4541,
@@ -23,7 +28,16 @@ overwritten, so save that version's routes under a name of their own, such as
         {"x": 0, "y": 0, "z": 0, "pauseSeconds": 6},
         {"x": 10, "y": 0, "z": 0, "pauseSeconds": 0}
       ]
-    }
+    },
+    {
+      "id": 4541,
+      "gameVersions": ["2.2.0", "2.5.0"],
+      "stops": [
+        {"x": 2, "y": 0, "z": 0, "pauseSeconds": 6},
+        {"x": 12, "y": 0, "z": 0, "pauseSeconds": 0}
+      ]
+    },
+    {"id": 4541, "gameVersions": ["4.2.21"], "absent": true}
   ]
 }
 ```

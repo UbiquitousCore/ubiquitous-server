@@ -14,7 +14,7 @@ public sealed class ServerContentLoader(
         var staticObjectTypes = LoadOptional("static object types", cat => cat.LoadStaticObjectTypes());
         var creatureSpawns = LoadCreatureSpawns();
         var (staticObjectSpawns, hiddenStaticObjects) = LoadStaticObjectSpawns(staticObjectTypes);
-        var patrols = LoadPatrolRoutes();
+        var patrols = LoadPatrolRoutes(creatureSpawns);
         var disabledRaces = options.DisabledRacesFor(catalog?.Manifest.GameVersion);
         var game = LoadGameContent(staticObjectTypes) with
         {
@@ -153,6 +153,17 @@ public sealed class ServerContentLoader(
 
         var travelLoaded = stops is not null && routes is not null;
 
+        if (ScriptedContent.Problems(fallback.ScriptBindings, fallback.Dungeons).FirstOrDefault() is { } scriptProblem)
+            throw new InvalidDataException(scriptProblem);
+        var creaturesHere = creatures ?? fallback.Creatures;
+        var scripted = VersionedContent.For(fallback.ScriptBindings, catalog.Manifest.GameVersion, binding => binding.CreatureEntry,
+            binding => ScriptedContent.StillNamed(creaturesHere, binding.CreatureEntry, binding.CreatureName));
+        var dungeons = VersionedContent.For(fallback.Dungeons, catalog.Manifest.GameVersion, dungeon => dungeon.Key,
+            dungeon => ScriptedContent.Fits(dungeon, creaturesHere));
+        if (scripted.Count < fallback.ScriptBindings.Count(binding => binding.GameVersions is null))
+            logger.LogInformation("Creature scripts: {Bound} bound for game version {GameVersion}; the rest name creatures this version has not",
+                scripted.Count, GameVersions.PlaysAs(catalog.Manifest.GameVersion));
+
         // A later build ships no loot tables; its loot is made from the rest of its data unless the host says no.
         var generated = GeneratedLoot.None;
         if (lootTables is null && !seenBuild && options.GeneratedLootEnabled && creatures is not null && items is not null)
@@ -169,7 +180,9 @@ public sealed class ServerContentLoader(
         return fallback with
         {
             StartingCurrency = 0,
-            Creatures = creatures ?? fallback.Creatures,
+            Creatures = creaturesHere,
+            CreatureScripts = scripted.ToDictionary(binding => binding.CreatureEntry, binding => binding.Script),
+            Dungeons = dungeons,
             Npcs = npcs ?? fallback.Npcs,
             Quests = quests ?? fallback.Quests,
             QuestRewards = rewards ?? fallback.QuestRewards,
@@ -212,10 +225,10 @@ public sealed class ServerContentLoader(
                 ? StartingLoadouts.FlameKnightStartingLevel
                 : CharacterCreation.StartingLevel);
 
-    private PatrolRouteLibrary LoadPatrolRoutes()
+    private PatrolRouteLibrary LoadPatrolRoutes(IReadOnlyList<CreatureSpawnDefinition> spawns)
     {
         var directory = Path.Combine(contentDirectory, PatrolRouteFiles.DirectoryName);
-        var routes = PatrolRouteLibrary.Load(directory, catalog?.Manifest.GameVersion);
+        var routes = PatrolRouteLibrary.Load(directory, catalog?.Manifest.GameVersion, spawns);
         logger.LogInformation("Patrol routes: {Count} placed route(s) for game version {GameVersion} from {Directory}",
             routes.All.Count, GameVersions.PlaysAs(catalog?.Manifest.GameVersion), directory);
         return routes;
