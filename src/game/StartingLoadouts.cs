@@ -183,7 +183,7 @@ public static class StartingLoadouts
     public const int FlameKnightStartingLevel = 65;
 
     private static readonly (ushort MapId, float X, float Y, float Z, float Orientation) FlameKnightStart =
-        (38, -287f, 10f, -278f, 0f);
+        (38, -283f, 10.3f, -283f, 0f);
 
     // A build other than 1.1.4: the same races, kits, level-1 attributes and start points 1.1.4
     // was seen with (own choice, as nothing else is known of them), with that build's own spells.
