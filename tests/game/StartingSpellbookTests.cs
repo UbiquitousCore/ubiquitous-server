@@ -63,7 +63,19 @@ public sealed class StartingSpellbookTests
             AllowableClassMask: ItemClassMask.BitFor(PlayerClassIds.FlameKnight), InventoryType: InventoryTypes.TwoHand),
         new(7002, "everyones-blade", Class: ItemClasses.Weapons, SubClass: 8, DisplayInfoId: 0,
             InventoryType: InventoryTypes.TwoHand),
+        // Head: a squire's helm, a better one, a costume that guards nothing, and one anyone may wear.
+        KnightArmour(8001, InventoryTypes.Head, quality: 3, armour: 2166),
+        KnightArmour(8002, InventoryTypes.Head, quality: 4, armour: 3000),
+        KnightArmour(8003, InventoryTypes.Head, quality: 3, armour: 0),
+        new(8004, "everyones-helm", Class: ItemClasses.Armour, SubClass: 4, DisplayInfoId: 0,
+            InventoryType: InventoryTypes.Head, RequiredLevel: 1, Armor: 10),
+        KnightArmour(8005, InventoryTypes.Shoulder, quality: 3, armour: 1999),
     }.ToDictionary(item => item.Id);
+
+    private static ItemDefinition KnightArmour(uint id, uint type, uint quality, uint armour) =>
+        new(id, $"knight-armour-{id}", Class: ItemClasses.Armour, SubClass: 4, DisplayInfoId: 0,
+            AllowableClassMask: ItemClassMask.BitFor(PlayerClassIds.FlameKnight), InventoryType: type,
+            RequiredLevel: 65, Quality: quality, Armor: armour);
 
     // Spell 1 on nearly every type, 2 on the ore node, 3 on chests, 9 on one odd object.
     public static IReadOnlyList<StaticObjectTypeDefinition> Types { get; } =
@@ -158,6 +170,12 @@ public sealed class StartingSpellbookTests
         Assert.Equal(StartingLoadouts.FlameKnightStartingLevel, knight.Level);
         Assert.Equal(38, knight.MapId);
         Assert.Contains(knight.Items, item => item is { ItemEntry: 7001, Slot: EquipmentSlots.MainHand });
+        Assert.Contains(knight.Items, item => item is { ItemEntry: 8001, Slot: EquipmentSlots.Head });
+        Assert.Contains(knight.Items, item => item is { ItemEntry: 8005, Slot: EquipmentSlots.Shoulder });
+        var warriorKit = StartingLoadouts.For(PlayerRaceIds.Orc, PlayerClassIds.Warrior)!.Items;
+        Assert.All(warriorKit.Where(item => item.Slot is EquipmentSlots.Chest or EquipmentSlots.Legs or EquipmentSlots.Feet),
+            kept => Assert.Contains(kept, knight.Items));
+        Assert.Single(knight.Items, item => item.Slot == EquipmentSlots.Head);
         Assert.Equal(StartingLoadouts.For(PlayerRaceIds.Orc, PlayerClassIds.Warrior)!.Attributes, knight.Attributes);
         Assert.Equal(PlayerRaceIds.All.Count, loadouts.Count(loadout => loadout.PlayerClass == PlayerClassIds.FlameKnight));
     }

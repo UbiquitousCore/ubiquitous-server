@@ -187,8 +187,9 @@ public static class StartingLoadouts
 
     // A build other than 1.1.4: the same races, kits, level-1 attributes and start points 1.1.4
     // was seen with (own choice, as nothing else is known of them), with that build's own spells.
-    // A Flame Knight wears the Warrior's armour and the lowest-level weapon only it may use that deals damage, and
-    // starts with the Warrior's attributes for its race (own placeholder).
+    // A Flame Knight wears, in each armour slot and in its hands, the lowest-level piece only it may wear (armour
+    // that guards, a weapon that deals damage): in 4.2.21 the Squire set and the Knight Halberd, as play shows. A
+    // slot it has no piece of keeps the Warrior's. It starts with the Warrior's attributes for its race (own placeholder).
     public static IReadOnlyList<CharacterStartingLoadout> FromSpellbook(
         StartingSpellbook book, IReadOnlyDictionary<uint, ItemDefinition> items)
     {
@@ -206,6 +207,7 @@ public static class StartingLoadouts
         if (book.Classes.ContainsKey(PlayerClassIds.FlameKnight)
             && OwnLowestWeapon(items, PlayerClassIds.FlameKnight) is { } weapon)
         {
+            var armour = OwnLowestArmour(items, PlayerClassIds.FlameKnight);
             foreach (var warrior in All.Where(loadout => loadout.PlayerClass == PlayerClassIds.Warrior))
             {
                 var (mapId, x, y, z, orientation) = FlameKnightStart;
@@ -220,7 +222,8 @@ public static class StartingLoadouts
                     Items =
                     [
                         .. warrior.Items.Where(item => item.Slot is EquipmentSlots.Chest or EquipmentSlots.Legs
-                            or EquipmentSlots.Feet),
+                            or EquipmentSlots.Feet && !armour.ContainsKey(item.Slot)),
+                        .. armour.Select(pair => new StartingLoadoutItem(pair.Value.Id, pair.Key, 0)),
                         new(weapon.Id, EquipmentSlots.MainHand, 0),
                         .. Consumables,
                     ],
@@ -236,6 +239,31 @@ public static class StartingLoadouts
 
     private static IReadOnlyList<StartingActionButton> BookActionBar(StartingSpellbook book, int playerClass) =>
         [new StartingActionButton(0, book.AutoAttack), new StartingActionButton(1, book.Classes[playerClass].Opener)];
+
+    private static readonly (uint Type, int Slot)[] ArmourSlots =
+    [
+        (InventoryTypes.Head, EquipmentSlots.Head), (InventoryTypes.Shoulder, EquipmentSlots.Shoulder),
+        (InventoryTypes.Chest, EquipmentSlots.Chest), (InventoryTypes.Legs, EquipmentSlots.Legs),
+        (InventoryTypes.Feet, EquipmentSlots.Feet), (InventoryTypes.Hands, EquipmentSlots.Hands),
+    ];
+
+    private static Dictionary<int, ItemDefinition> OwnLowestArmour(IReadOnlyDictionary<uint, ItemDefinition> items, int playerClass)
+    {
+        var own = new Dictionary<int, ItemDefinition>();
+        foreach (var (type, slot) in ArmourSlots)
+        {
+            var piece = items.Values
+                .Where(item => item.Class == ItemClasses.Armour && item.InventoryType == type
+                    && item.AllowableClassMask == ItemClassMask.BitFor(playerClass) && item.Armor is > 0)
+                .OrderBy(item => item.RequiredLevel)
+                .ThenBy(item => item.Quality ?? 0)
+                .ThenBy(item => item.Id)
+                .FirstOrDefault();
+            if (piece is not null) own[slot] = piece;
+        }
+
+        return own;
+    }
 
     private static ItemDefinition? OwnLowestWeapon(IReadOnlyDictionary<uint, ItemDefinition> items, int playerClass) =>
         items.Values
