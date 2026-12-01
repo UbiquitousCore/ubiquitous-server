@@ -70,6 +70,8 @@ public sealed record SpellDefinition(
     // Fires only when the caster was hidden (sneaking) as the cast began: the opener's stun.
     uint? EffectFromHidingTriggerSpellId = null,
     int? EffectFromHidingTriggerChancePercent = null,
+    // The first rank of the chain this spell belongs to, when the table names one.
+    uint? ChainFirstSpellId = null,
     // A `teleport_spot` row the caster is sent to: the wings and the trainers' scrolls.
     uint? EffectTeleportStopId = null);
 
@@ -93,7 +95,7 @@ public static class PowerKinds
     public static int ForClass(int playerClass) => playerClass switch
     {
         PlayerClassIds.Warrior => Morale,
-        PlayerClassIds.Mage or PlayerClassIds.Monk => Mana,
+        PlayerClassIds.Mage or PlayerClassIds.Monk or PlayerClassIds.FlameKnight => Mana,
         PlayerClassIds.Ranger => Vigor,
         _ => 0,
     };
@@ -110,6 +112,12 @@ public sealed record SpellEffectDefinition(
     int Target = 0,
     uint TargetCondition = 0,
     uint CasterCondition = 0);
+
+// A dungeon completion reward: finishing the map on the given difficulty
+// grants the item. The two amounts' meaning (a money figure and a second,
+// sometimes zero, figure) is not settled by the tables.
+public sealed record DungeonRewardDefinition(
+    uint Id, ushort MapId, uint Difficulty, uint ItemId, uint AmountA, uint AmountB);
 
 public sealed record MapDefinition(
     ushort Id, string InternalName, string? File = null,
@@ -139,8 +147,13 @@ public sealed record MapGateDefinition(
     float DestinationZ,
     float DestinationYaw,
     bool IsDungeonEntrance = false,
-    bool IsDungeonExit = false)
+    bool IsDungeonExit = false,
+    string? Id = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
 {
+    public string Key => Id ?? $"gate {SourceMapId}:{SourceMinX},{SourceMinZ}->{DestinationMapId}";
+
     public bool Contains(float x, float z) =>
         x >= SourceMinX && x <= SourceMaxX && z >= SourceMinZ && z <= SourceMaxZ;
 
@@ -192,7 +205,13 @@ public sealed record DungeonSummonDefinition(
     float Z,
     float Yaw = 0,
     string? Notice = null,
-    TimeSpan Delay = default);
+    TimeSpan Delay = default,
+    string? Id = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
+{
+    public string Key => Id ?? $"summon {MapId}:{CreatureEntryId}";
+}
 
 public sealed record DungeonBarrierDefinition(
     string Id,
@@ -202,7 +221,9 @@ public sealed record DungeonBarrierDefinition(
     float MinZ,
     float MaxZ,
     string OpenedBy,
-    IReadOnlyList<string>? Models = null)
+    IReadOnlyList<string>? Models = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
 {
     public IReadOnlyList<string> ModelNames => Models ?? [];
 
@@ -227,11 +248,68 @@ public sealed record LegendCounterparts(
     IReadOnlyDictionary<uint, uint> Creatures,
     IReadOnlyDictionary<uint, uint> Spells);
 
+// `BossNames` are the bosses' 1.1.4 names, by which a 1.1.4 dungeon knows its bosses are still there in
+// another version; `Id` keys an entry that replaces it there. See `VersionedContent`.
 public sealed record DungeonDefinition(
     ushort MapId,
     string Name,
     IReadOnlyList<uint> BossEntryIds,
-    LegendCounterparts? Legend = null);
+    LegendCounterparts? Legend = null,
+    string? Id = null,
+    IReadOnlyList<string>? BossNames = null,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned
+{
+    public string Key => Id ?? $"{MapId}:{Name}:{string.Join(',', BossEntryIds)}";
+}
+
+// A creature's script, bound by its entry. `CreatureName` is the creature's 1.1.4 name, by which a
+// 1.1.4 binding knows its entry still names that creature in another version. See `VersionedContent`.
+public sealed record CreatureScriptBinding(
+    uint CreatureEntry,
+    string Script,
+    string CreatureName,
+    IReadOnlyList<string>? GameVersions = null,
+    bool Absent = false) : IVersioned;
+
+// The hand-written content `VersionedContent` resolves per game version, and how a 1.1.4 entry knows it
+// still fits another version.
+public static class AuthoredContent
+{
+    // A script binding or a dungeon's rules: their creatures keep their 1.1.4 names there.
+    public static bool StillNamed(IReadOnlyDictionary<uint, CreatureDefinition> creatures, uint entry, string name) =>
+        creatures.TryGetValue(entry, out var creature)
+        && string.Equals(creature.NameKey.Trim(), name.Trim(), StringComparison.Ordinal);
+
+    public static bool Fits(DungeonDefinition dungeon, IReadOnlyDictionary<uint, CreatureDefinition> creatures) =>
+        dungeon.BossNames is { } names && names.Count == dungeon.BossEntryIds.Count
+        && dungeon.BossEntryIds.Select((entry, index) => StillNamed(creatures, entry, names[index])).All(named => named);
+
+    // Doors, gates and summons are laid out on maps that seldom change: they fit wherever the maps
+    // (and the creature) they name are there.
+    public static bool Fits(MapGateDefinition gate, IReadOnlySet<ushort> maps) =>
+        maps.Contains(gate.SourceMapId) && maps.Contains(gate.DestinationMapId);
+
+    public static bool Fits(DungeonBarrierDefinition barrier, IReadOnlySet<ushort> maps) => maps.Contains(barrier.MapId);
+
+    public static bool Fits(DungeonSummonDefinition summon, IReadOnlySet<ushort> maps, IReadOnlyDictionary<uint, CreatureDefinition> creatures) =>
+        maps.Contains(summon.MapId) && creatures.ContainsKey(summon.CreatureEntryId);
+
+    public static IReadOnlyList<string> Problems(
+        IReadOnlyList<CreatureScriptBinding> bindings,
+        IReadOnlyList<DungeonDefinition> dungeons,
+        IReadOnlyList<MapGateDefinition> gates,
+        IReadOnlyList<DungeonBarrierDefinition> barriers,
+        IReadOnlyList<DungeonSummonDefinition> summons) =>
+    [
+        .. VersionedContent.Problems(bindings, binding => binding.CreatureEntry,
+            binding => $"the {binding.Script} binding of creature {binding.CreatureEntry}"),
+        .. VersionedContent.Problems(dungeons, dungeon => dungeon.Key, dungeon => $"dungeon {dungeon.Key}"),
+        .. VersionedContent.Problems(gates, gate => gate.Key, gate => gate.Key),
+        .. VersionedContent.Problems(barriers, barrier => barrier.Id, barrier => $"door {barrier.Id}"),
+        .. VersionedContent.Problems(summons, summon => summon.Key, summon => summon.Key),
+    ];
+}
 
 public sealed record WaypointRouteStop(
     float X,
@@ -316,7 +394,7 @@ public sealed record StaticObjectSpawnDefinition(
     uint State = 0,
     uint Flags = 0);
 
-public sealed record StaticObjectTypeDefinition(uint Entry, uint Type, uint Festival = 0);
+public sealed record StaticObjectTypeDefinition(uint Entry, uint Type, uint Festival = 0, uint GatherSpellId = 0);
 
 public static class OperatorSpells
 {
@@ -327,6 +405,12 @@ public static class OperatorSpells
     public static readonly IReadOnlyList<uint> All = [Finish, Restore];
 }
 
+// A festival as the build's own `festival` table names it.
+public sealed record FestivalDefinition(uint Id, string Name)
+{
+    public const string Dataset = "festivals";
+}
+
 public static class FestivalIds
 {
     public const uint None = 0;
@@ -335,8 +419,12 @@ public static class FestivalIds
 
     public const uint Expansion1 = 3;
 
-    public static bool IsSeasonal(uint festival) =>
-        festival is WinterSolstice or Anniversary;
+    // Festivals that are standing content, not a date on the calendar: expansions, world bosses and
+    // dungeons, a story line and an exchange. The ids mean the same in every build that has them.
+    private static readonly HashSet<uint> StandingContent = [Expansion1, 5, 16, 17, 18, 22, 23, 24, 25, 26];
+
+    // Every other festival is a seasonal event, hidden unless the host turns festivals on.
+    public static bool IsSeasonal(uint festival) => festival != None && !StandingContent.Contains(festival);
 }
 
 public static class StaticObjectTypes
@@ -357,6 +445,12 @@ public sealed record LootTableItemDefinition(uint ItemId, double DropChancePerce
 public sealed record LootGroupDefinition(int GuaranteedDrops, int MaxDrops, IReadOnlyList<LootTableItemDefinition> Items);
 
 public sealed record CreatureLootTableDefinition(uint CreatureEntryId, IReadOnlyList<LootGroupDefinition> Groups);
+
+// The creatures a quest names as carrying an item it asks for; read only from a build without loot tables.
+public sealed record QuestItemSourceDefinition(uint QuestId, uint ItemEntry, IReadOnlyList<uint> CreatureEntryIds)
+{
+    public const string Dataset = "questItemSources";
+}
 
 public sealed record StaticObjectItemBindingDefinition(uint StaticObjectEntry, uint QuestId, uint ItemEntry, uint Reserve = 0);
 
@@ -654,13 +748,24 @@ public static class PlayerClassIds
     public const int Mage = 2;
     public const int Ranger = 3;
     public const int Monk = 4;
+    // 4.2.21's fifth `character_class` row: its talent trees are the Flame Knight's.
+    public const int FlameKnight = 5;
 
+    // The classes every build has; the Flame Knight is offered where the loaded build has it.
     public static readonly IReadOnlySet<int> All = new HashSet<int> { Warrior, Mage, Ranger, Monk };
+
+    // TODO: Verify a Flame Knight's numbers in play. Own placeholder until then: it takes the
+    // Warrior's health, attributes, attack power and regeneration, and the Monk's mana.
+    public static int StatsLike(int playerClass) => playerClass == FlameKnight ? Warrior : playerClass;
+
+    public static int ManaLike(int playerClass) => playerClass == FlameKnight ? Monk : playerClass;
 }
 
 public static class ItemClasses
 {
+    public const byte Consumables = 0;
     public const byte Weapons = 2;
+    public const byte Armour = 4;
     public const byte Riding = 14;
 }
 
@@ -721,7 +826,8 @@ public sealed record CharacterStartingLoadout(
     StartingAttributes Attributes,
     IReadOnlyList<StartingLoadoutItem> Items,
     IReadOnlyList<uint> Spells,
-    IReadOnlyList<StartingActionButton> ActionBar)
+    IReadOnlyList<StartingActionButton> ActionBar,
+    int Level = 1)
 {
     public IReadOnlyList<int> WornEquipment() => EquipmentSlots.Build(
         [.. Items.Where(item => item.IsWorn).Select(item => (item.Slot, (int)item.ItemEntry))]);

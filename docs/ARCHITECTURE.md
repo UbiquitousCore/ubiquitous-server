@@ -7,7 +7,9 @@ composition root.
 ## Data
 
 Raw client formats (`.tbl`, GBMP archives, terrain, collision) are read only
-by `tools/asset-extractor`, with column layouts pinned to client build 1.1.4.
+by `tools/asset-extractor`. Columns have no names in the files and move
+between builds, so each table has one `ColumnLayout` naming them and saying
+how every known build's shape differs.
 It writes a package to `data/generated/` (`manifest.json` plus one JSON file
 per dataset); game code reads only the `Ubiquitous.Data` records.
 
@@ -15,9 +17,9 @@ per dataset); game code reads only the `Ubiquitous.Data` records.
 - A dataset the manifest does not list falls back to development content with
   a warning. A listed dataset that is missing or invalid stops the server
   (exit code 1), so a broken package never runs half on development content.
-- A package from another build only warns. Columns move between builds
-  (`map_info`'s name is column 9 in 1.1.4 and 12 in 2.2.0), so check a table
-  against the build it came from.
+- The manifest names the build the tables came from and lists what that
+  build's files leave out (`ImportNotes`); the server logs each at startup.
+  1.1.4 is the build the rules were read from, so others may play with gaps.
 
 Project-authored content that no client file carries lives in `content/`.
 
@@ -57,6 +59,16 @@ connection is closed.
 creature it is bound to, so a script holds no state; a fight remembers things
 through marks the engine hands back each turn. `ScriptRegistry` binds content
 to scripts by name, because game cannot reference the scripts project.
+
+Hand-written content keyed by game ids (patrol routes, creature script
+bindings, dungeon rules, dungeon doors, summons and map gates) is written
+against 1.1.4 and is the base for every game version; `VersionedContent` picks
+what applies in one version. A base entry applies elsewhere only while it still
+fits (its patrol still stands there, its creatures keep their 1.1.4 names, the
+maps it joins are there), and an entry naming versions replaces it, adds to it,
+or marks it absent, there. A version is named exactly (`4.2.21`) or with every
+later one (`2.2.0+`); the exact one beats a range, and a later-starting range an
+earlier one. All of it is resolved once when content loads, never per tick.
 
 ## Modules
 

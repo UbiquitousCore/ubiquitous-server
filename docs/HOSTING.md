@@ -67,17 +67,18 @@ wrote, one `NAME=value` per line, and take effect when the server restarts:
 `docker compose restart server`, or **Restart server** on the admin page. The
 address and ports (`UBIQUITOUS_SITE`, `UBIQUITOUS_HTTP_PORT`,
 `UBIQUITOUS_HTTPS_PORT`) need `docker compose up -d` instead. For
-example, to turn the seasonal festival items on and run ten bots:
+example, to put Halloween out and run ten bots:
 
 ```
-UBIQUITOUS_FESTIVAL_CONTENT_ENABLED=true
+UBIQUITOUS_FESTIVALS=12
 UBIQUITOUS_MODULE_PLAYERBOTS_ENABLED=true
 UBIQUITOUS_MODULE_PLAYERBOTS_RANDOM_BOT_COUNT=10
 ```
 
 | Setting | Default | Does |
 |---|---|---|
-| `UBIQUITOUS_FESTIVAL_CONTENT_ENABLED` | `false` | winter solstice and anniversary scenery, creatures and items |
+| `UBIQUITOUS_FESTIVALS` | `none` | the seasonal events whose scenery and creatures are out: `none`, `all`, or festival ids such as `9,12`; the admin page lists them by name |
+| `UBIQUITOUS_FESTIVAL_CONTENT_ENABLED` | `false` | older switch: `true` shows every festival while `UBIQUITOUS_FESTIVALS` is unset |
 | `UBIQUITOUS_XP_RATE` | `1` | multiplies all experience gained (`1.5` is 1.5x) |
 | `UBIQUITOUS_EXHAUSTION_LIMIT` | `100` | Legend exhaustion a player can build up before the daily reset |
 | `UBIQUITOUS_PLAYER_DAMAGE_RATE` | `1` | multiplies the damage players deal |
@@ -85,8 +86,12 @@ UBIQUITOUS_MODULE_PLAYERBOTS_RANDOM_BOT_COUNT=10
 | `UBIQUITOUS_CREATURE_HEALTH_RATE` | `1` | multiplies every creature's health |
 | `UBIQUITOUS_MODULE_PLAYERBOTS_ENABLED` | `false` | start bots |
 | `UBIQUITOUS_MODULE_PLAYERBOTS_RANDOM_BOT_COUNT` | `5` | how many bots play on their own (0-500) |
+| `UBIQUITOUS_GENERATED_LOOT` | `false` | `true` makes creature loot from its quests and items on a build whose tables carry no loot (4.2.21); off, bodies carry only money. Every chance in it is this project's own choice |
+| `UBIQUITOUS_LOOT_QUEST_ITEM_PERCENT` | `40` | with made loot, how often a quest item drops from a creature its quest names (a boss always drops it) |
+| `UBIQUITOUS_LOOT_DROP_RATE` | `1` | with made loot, multiplies the gear, food and potion chances (each held at 100%) |
+| `UBIQUITOUS_LOOT_LEVEL_WINDOW` | `5` | with made loot, how many levels at and below a creature's own its gear may ask for |
 | `UBIQUITOUS_MAX_CONNECTIONS` | `500` | players connected at once |
-| `UBIQUITOUS_DISABLED_RACES` | `7` (Mendel, which 1.1.4 cannot play) | race ids that cannot be picked, comma-separated; `none` opens every race |
+| `UBIQUITOUS_DISABLED_RACES` | `7` (Mendel, which 1.1.4 cannot play) on a 1.1.4 package; none on a later build | race ids that cannot be picked, comma-separated; `none` opens every race |
 | `UBIQUITOUS_LOG_LEVEL` | `Information` | `Trace` to `Critical` |
 | `UBIQUITOUS_SITE` | `localhost` | the address other devices open (below) |
 | `UBIQUITOUS_HTTP_PORT`, `UBIQUITOUS_HTTPS_PORT` | `80`, `443` | the proxy's ports (then open `http://localhost:<port>`) |

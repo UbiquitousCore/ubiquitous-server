@@ -291,7 +291,7 @@ public sealed class RelicsKeyTests
     [Fact]
     public void EveryRelicsKeyCreatureBoundInContent_HasAScriptInTheCatalogue()
     {
-        Assert.All(Ubiquitous.Game.GameContent.RelicsKeyScripts.Values,
+        Assert.All(Ubiquitous.Game.GameContent.RelicsKeyScripts.Select(binding => binding.Script),
             name => Assert.True(ScriptRegistry.Catalogue.ContainsKey(name), name));
     }
 }

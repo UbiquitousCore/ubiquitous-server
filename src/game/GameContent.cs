@@ -83,12 +83,33 @@ public sealed partial record GameContent(
     public IReadOnlyList<StaticObjectSpawnDefinition> HiddenStaticObjects { get; init; } =
         HiddenStaticObjects ?? [];
 
+    // Which script drives which creature in this package's game version, resolved from `ScriptBindings`.
     public IReadOnlyDictionary<uint, string> CreatureScripts { get; init; } =
         CreatureScripts ?? new Dictionary<uint, string>();
+
+    // The bindings as written, for every game version.
+    public IReadOnlyList<CreatureScriptBinding> ScriptBindings { get; init; } = [];
 
     public IReadOnlySet<int> PlayableRaces { get; init; } = PlayerRaceIds.All;
 
     public IReadOnlyList<PlayerLookDefinition> PlayerLooks { get; init; } = [];
+
+    public IReadOnlyList<CharacterStartingLoadout> Loadouts { get; init; } = StartingLoadouts.All;
+
+    public CharacterStartingLoadout? LoadoutFor(int race, int playerClass) =>
+        StartingLoadouts.For(Loadouts, race, playerClass);
+
+    // Whether this content plays by what 1.1.4 was seen to do (its kits, level-60
+    // books and cap) or by a later build's own tables: the loader reads a
+    // spellbook from the tables only for a later known build.
+    public bool PlaysAsSeen => Spellbook is null;
+
+    // A later build's own spellbook rule; null for 1.1.4, whose books were seen in play.
+    public StartingSpellbook? Spellbook { get; init; }
+
+    public uint MiningGatherSpellId { get; init; } = MiningRules.GatherSpellId;
+
+    public int LevelCap { get; init; } = LevelingService.SeenMaxLevel;
 
     public Ubiquitous.World.ITerrainHeightSource? Terrain { get; init; }
 

@@ -20,7 +20,8 @@ This server speaks its own protocol, so it works with
 
 - [Docker](https://docs.docker.com/get-docker/) (Docker Desktop or OrbStack on
   Mac and Windows, Docker Engine on Linux). Nothing else is installed.
-- Your own **1.1.4** game file (the `.ipa`).
+- Your own **1.1.4** game file (the `.ipa`). Other versions are experimental;
+  see [Other game versions](#other-game-versions).
 - About 2 GB of free memory for the one-time import, and about 1.5 GB of disk
   per player's browser for the unpacked game.
 
@@ -89,6 +90,20 @@ Stop and start it later with:
 docker compose stop
 docker compose start
 ```
+
+## Other game versions
+
+**Experimental.** The server is written and tested against **1.1.4**, and that
+is the only version it plays as the game was seen to. It also recognises other
+versions' game files by the shape of their tables (1.0.0 to 1.1.5, 2.2.0, 2.5.0
+and 4.2.21 so far) and reads each through its own column layout, so an older or
+newer file imports and starts. A later version takes its own starting spells,
+level cap and classes from its own tables; much else still follows 1.1.4 and
+may be missing or wrong.
+
+This is a baseline for others to build on, not finished support. Characters
+stay on the version they were made on: there is no migration between versions
+yet ([#51](https://github.com/UbiquitousCore/ubiquitous-server/issues/51)).
 
 ## Updating to a new release
 

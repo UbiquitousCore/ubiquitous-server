@@ -274,7 +274,7 @@ public sealed class ServerOptionsTests
     }
 
     [Fact]
-    public void FilterFestiveSpawns_HidesOnlyListedEntriesWhenDisabled()
+    public void FilterFestiveSpawns_HidesOnlyTheHiddenEntries()
     {
         var spawns = new[]
         {
@@ -282,17 +282,14 @@ public sealed class ServerOptionsTests
             new StaticObjectSpawnDefinition(2, 13, 52, 0, 0, 0, 0),
         };
 
-        var hidden = ServerContentLoader.FilterFestiveSpawns(spawns, false, [288u]);
-        Assert.Single(hidden);
-        Assert.Equal(52u, hidden[0].EntryId);
+        var shown = ServerContentLoader.FilterFestiveSpawns(spawns, new HashSet<uint> { 288 });
 
-        Assert.Equal(2, ServerContentLoader.FilterFestiveSpawns(spawns, true, [288u]).Count);
-        Assert.Equal(2, ServerContentLoader.FilterFestiveSpawns(spawns, false, null).Count);
-        Assert.Equal(2, ServerContentLoader.FilterFestiveSpawns(spawns, false, []).Count);
+        Assert.Equal(52u, Assert.Single(shown).EntryId);
+        Assert.Equal(2, ServerContentLoader.FilterFestiveSpawns(spawns, new HashSet<uint>()).Count);
     }
 
     [Fact]
-    public void FilterFestiveCreatures_HidesEverySpawnOfAListedEntry()
+    public void FilterFestiveCreatures_HidesEverySpawnOfAHiddenEntry()
     {
         var spawns = new[]
         {
@@ -301,13 +298,65 @@ public sealed class ServerOptionsTests
             new CreatureSpawnDefinition(3, 13, 726, 0, 0, 0, 0),
         };
 
-        var kept = ServerContentLoader.FilterFestiveCreatures(spawns, false, [3012u]);
-        Assert.Single(kept);
-        Assert.Equal(726u, kept[0].CreatureEntryId);
+        Assert.Equal(726u, Assert.Single(ServerContentLoader.FilterFestiveCreatures(spawns, new HashSet<uint> { 3012 })).CreatureEntryId);
+    }
 
-        Assert.Equal(3, ServerContentLoader.FilterFestiveCreatures(spawns, true, [3012u]).Count);
-        Assert.Equal(3, ServerContentLoader.FilterFestiveCreatures(spawns, false, null).Count);
-        Assert.Equal(3, ServerContentLoader.FilterFestiveCreatures(spawns, false, []).Count);
+    // Entries 10 and 11 are Halloween's (12), 20 Easter's (9), 30 an expansion's (3), 40 no festival's.
+    private static readonly (uint Entry, uint Festival)[] Named = [(10, 12), (11, 12), (20, 9), (30, 3), (40, 0)];
+
+    [Fact]
+    public void OnlyTheFestivalsSwitchedOn_AreShown()
+    {
+        HashSet<uint> Hidden(string festivals) => [.. ServerContentLoader.HiddenFestiveEntries(
+            FestivalSelection.Parse(festivals, "festivals"), null, Named, [])];
+
+        Assert.Equal([10u, 11u, 20u], Hidden("none").Order());
+        Assert.Equal([20u], Hidden("12").Order());
+        Assert.Equal([10u, 11u], Hidden("9").Order());
+        Assert.Empty(Hidden("9,12"));
+        Assert.Empty(Hidden("all"));
+    }
+
+    [Fact]
+    public void AnEntryListOrTheBuiltInLists_AreShownOnlyWhenEveryFestivalIs()
+    {
+        Assert.Equal([5u], ServerContentLoader.HiddenFestiveEntries(FestivalSelection.Parse("12", "f"), [5], Named, []));
+        Assert.Empty(ServerContentLoader.HiddenFestiveEntries(FestivalSelection.All, [5], Named, []));
+        Assert.Equal([7u], ServerContentLoader.HiddenFestiveEntries(FestivalSelection.Parse("12", "f"), null, [(40u, 0u)], [7]));
+        Assert.Empty(ServerContentLoader.HiddenFestiveEntries(FestivalSelection.All, null, null, [7]));
+    }
+
+    [Theory]
+    [InlineData(null, null, "none")]
+    [InlineData("true", null, "all")]
+    [InlineData("true", "12", "12")]
+    [InlineData(null, " 9, 12 ", "9,12")]
+    [InlineData(null, "ALL", "all")]
+    [InlineData("true", "none", "none")]
+    public void UbiquitousFestivals_NamesEachFestivalOn_AndWinsOverTheOlderSwitch(string? content, string? festivals, string shown)
+    {
+        var options = ServerOptions.Load([], new Dictionary<string, string?>
+        {
+            ["UBIQUITOUS_FESTIVAL_CONTENT_ENABLED"] = content,
+            ["UBIQUITOUS_FESTIVALS"] = festivals,
+        });
+
+        Assert.Equal(shown, options.FestivalsShown.ToString());
+    }
+
+    [Theory]
+    [InlineData("halloween")]
+    [InlineData("12,x")]
+    [InlineData("0")]
+    public void UbiquitousFestivals_RefusesAnythingButIds(string festivals)
+    {
+        Assert.Throws<InvalidDataException>(() => ServerOptions.Load([], new Dictionary<string, string?> { ["UBIQUITOUS_FESTIVALS"] = festivals }));
+    }
+
+    [Fact]
+    public void UbiquitousFestivals_IsReadFromTheCommandLine()
+    {
+        Assert.Equal("7,12", ServerOptions.Load(["--festivals", "12,7"], new Dictionary<string, string?>()).FestivalsShown.ToString());
     }
 
     [Fact]
@@ -363,8 +412,10 @@ public sealed class ServerOptionsTests
         var scenery = new[] { new StaticObjectSpawnDefinition(1, 13, FestivalContent.StaticObjectEntries[0], 0, 0, 0, 0) };
         var creatures = new[] { new CreatureSpawnDefinition(1, 13, FestivalContent.CreatureEntries[0], 0, 0, 0, 0) };
 
-        Assert.Empty(ServerContentLoader.FilterFestiveSpawns(scenery, off.FestivalContentEnabled, FestivalContent.StaticObjectEntries));
-        Assert.Empty(ServerContentLoader.FilterFestiveCreatures(creatures, off.FestivalContentEnabled, FestivalContent.CreatureEntries));
+        Assert.Empty(ServerContentLoader.FilterFestiveSpawns(scenery, ServerContentLoader.HiddenFestiveEntries(
+            off.FestivalsShown, null, null, FestivalContent.StaticObjectEntries)));
+        Assert.Empty(ServerContentLoader.FilterFestiveCreatures(creatures, ServerContentLoader.HiddenFestiveEntries(
+            off.FestivalsShown, null, null, FestivalContent.CreatureEntries)));
     }
 
     [Fact]
@@ -506,7 +557,7 @@ public sealed class ServerOptionsTests
     }
 
     [Fact]
-    public void MendelIsClosedUnlessTheHostOpensIt()
+    public void MendelIsClosedOn114UnlessTheHostOpensIt()
     {
         var empty = Directory.CreateTempSubdirectory("ubiquitous-options-");
         try
@@ -515,9 +566,20 @@ public sealed class ServerOptionsTests
             var leftBlank = ServerOptions.Load([], new Dictionary<string, string?> { ["UBIQUITOUS_DISABLED_RACES"] = "" }, empty.FullName);
             var opened = ServerOptions.Load([], new Dictionary<string, string?> { ["UBIQUITOUS_DISABLED_RACES"] = "none" }, empty.FullName);
 
-            Assert.Equal([PlayerRaceIds.Mendel], unset.DisabledRaces);
-            Assert.Equal([PlayerRaceIds.Mendel], leftBlank.DisabledRaces);
-            Assert.Empty(opened.DisabledRaces!);
+            Assert.Equal([PlayerRaceIds.Mendel], unset.DisabledRacesFor(DataManifest.TargetGameVersion));
+            Assert.Equal([PlayerRaceIds.Mendel], leftBlank.DisabledRacesFor(DataManifest.TargetGameVersion));
+            Assert.Empty(opened.DisabledRacesFor(DataManifest.TargetGameVersion));
+            Assert.Empty(unset.DisabledRacesFor("4.2.21"));
+            Assert.Empty(unset.DisabledRacesFor("2.2.0"));
+            Assert.Equal([PlayerRaceIds.Mendel], unset.DisabledRacesFor("1.1.5"));
+            Assert.Equal([PlayerRaceIds.Mendel], unset.DisabledRacesFor("unknown"));
+            Assert.Equal(LevelingService.SeenMaxLevel,
+                new DataManifest("test", DataManifest.UnknownGameVersion, "hash", DateTimeOffset.UnixEpoch, [], LevelCap: 99)
+                    .PlayerLevelCap(LevelingService.SeenMaxLevel));
+            Assert.Equal(75,
+                new DataManifest("test", "4.2.21", "hash", DateTimeOffset.UnixEpoch, [], LevelCap: 75)
+                    .PlayerLevelCap(LevelingService.SeenMaxLevel));
+            Assert.Equal([PlayerRaceIds.Mendel], unset.DisabledRacesFor(null));
         }
         finally
         {

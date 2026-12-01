@@ -10,6 +10,7 @@ public enum SettingKind
     Text,
     Choice,
     RaceList,
+    FestivalList,
 }
 
 public sealed record Setting(
@@ -32,8 +33,8 @@ public static class SettingCatalog
         new("UBIQUITOUS_SITE", "Address", SettingKind.Text, "localhost",
             "The address other devices open: this machine's LAN address, or a domain. Applies after docker compose up -d, not a restart.",
             NeedsRecreate: true),
-        new("UBIQUITOUS_FESTIVAL_CONTENT_ENABLED", "Festival content", SettingKind.Switch, "false",
-            "Seasonal scenery, creatures and items."),
+        new("UBIQUITOUS_FESTIVALS", "Festivals", SettingKind.FestivalList, "none",
+            "The seasonal events whose scenery and creatures are out: none, all, or the ones ticked. Unset, UBIQUITOUS_FESTIVAL_CONTENT_ENABLED=true still means all."),
         new("UBIQUITOUS_MODULE_PLAYERBOTS_ENABLED", "Bots", SettingKind.Switch, "false",
             "Characters the server plays itself."),
         new("UBIQUITOUS_MODULE_PLAYERBOTS_RANDOM_BOT_COUNT", "Bot count", SettingKind.WholeNumber, "5",
@@ -49,7 +50,7 @@ public static class SettingCatalog
         new("UBIQUITOUS_EXHAUSTION_LIMIT", "Exhaustion limit", SettingKind.WholeNumber, "100",
             "Legend exhaustion a player can build up before the daily reset.", 0, 100_000),
         new("UBIQUITOUS_DISABLED_RACES", "Closed races", SettingKind.RaceList, "7",
-            "Race ids that cannot be picked, comma-separated; none opens every race. 7 is Mendel, which 1.1.4 cannot play."),
+            "Race ids that cannot be picked, comma-separated; none opens every race. Unset, 7 (Mendel) is closed on a 1.x package, which cannot play it, and every race is open from 2.2.0."),
         new("UBIQUITOUS_MAX_CONNECTIONS", "Most players at once", SettingKind.WholeNumber, "500",
             "Players connected at once.", 1, 100_000),
         new("UBIQUITOUS_LOG_LEVEL", "Log level", SettingKind.Choice, "Information",
@@ -83,6 +84,13 @@ public static class SettingCatalog
                 return setting.Choices!.Contains(text, StringComparer.Ordinal)
                     ? null
                     : $"Must be one of {string.Join(", ", setting.Choices!)}.";
+            case SettingKind.FestivalList:
+                if (text.Equals("none", StringComparison.OrdinalIgnoreCase) || text.Equals("all", StringComparison.OrdinalIgnoreCase))
+                    return null;
+                return text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .All(part => uint.TryParse(part, out var festival) && festival > 0)
+                    ? null
+                    : "Must be none, all, or festival ids separated by commas.";
             case SettingKind.RaceList:
                 if (text.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
                 return text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

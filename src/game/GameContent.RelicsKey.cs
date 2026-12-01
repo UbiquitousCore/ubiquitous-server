@@ -87,28 +87,28 @@ public sealed partial record GameContent
             [2670] = 2671,
         });
 
-    public static IReadOnlyDictionary<uint, string> RelicsKeyScripts => new Dictionary<uint, string>
-    {
-        [2619] = "boss.hathraad",
-        [2620] = "boss.kermode",
-        [2621] = "boss.alrRahjil",
-        [2626] = "swamp.hathraadMirror",
-        [2659] = "npc.tharrath",
-        [2660] = "npc.tharrath",
-        [2623] = "swamp.giantTortoise",
-        [2624] = "swamp.giantTailCrocodile",
-        [2625] = "swamp.guardian",
-        [2627] = "swamp.sonOfTheEarth",
-        [2628] = "swamp.sonOfTheLake",
-        [2629] = "swamp.rottenSonOfTheLake",
-        [2630] = "swamp.ghostlyHunter",
-        [2631] = "swamp.ghostlyGladiator",
-        [2632] = "swamp.ghostlyMage",
-        [2633] = "swamp.ghostlyPriest",
-        [2634] = "swamp.lavaSkinBurner",
-        [2635] = "swamp.rockWingsAssassin",
-        [2648] = "swamp.flameStriker",
-    };
+    public static IReadOnlyList<CreatureScriptBinding> RelicsKeyScripts =>
+    [
+        new(2619, "boss.hathraad", "Hathraad"),
+        new(2620, "boss.kermode", "Kermode"),
+        new(2621, "boss.alrRahjil", "Alr-Rahjil"),
+        new(2626, "swamp.hathraadMirror", "Hathraad"),
+        new(2659, "npc.tharrath", "Tharrath"),
+        new(2660, "npc.tharrath", "Tharrath"),
+        new(2623, "swamp.giantTortoise", "Swamp Giant Tortoise"),
+        new(2624, "swamp.giantTailCrocodile", "Giant Tail Crocodile"),
+        new(2625, "swamp.guardian", "Swamp Guardian"),
+        new(2627, "swamp.sonOfTheEarth", "Son of the Earth"),
+        new(2628, "swamp.sonOfTheLake", "Son of the Lake"),
+        new(2629, "swamp.rottenSonOfTheLake", "Rotten Son of the Lake"),
+        new(2630, "swamp.ghostlyHunter", "Ghostly Hunter"),
+        new(2631, "swamp.ghostlyGladiator", "Ghostly Gladiator"),
+        new(2632, "swamp.ghostlyMage", "Ghostly Mage"),
+        new(2633, "swamp.ghostlyPriest", "Ghostly Priest"),
+        new(2634, "swamp.lavaSkinBurner", "Lava-Skin Burner"),
+        new(2635, "swamp.rockWingsAssassin", "Rock-Wings Assassin"),
+        new(2648, "swamp.flameStriker", "Flame Striker"),
+    ];
 
     public static DungeonSummonDefinition RelicsKeyKeeper => new(
         RelicsKeyMap, 2659, After: [],

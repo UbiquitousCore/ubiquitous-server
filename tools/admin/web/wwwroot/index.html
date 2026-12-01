@@ -46,6 +46,9 @@
   .setting label { font-weight: 500; }
   .setting .hint { grid-column: 1; margin: 0; }
   .setting .problem { grid-column: 1 / -1; color: var(--bad); font-size: 13px; }
+  .festivals { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+  .festivals label { font-weight: 400; display: flex; gap: 6px; align-items: center; }
+  .festivals label.every { font-weight: 500; }
   .characters td { background: var(--bg); }
   .editor { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
   .editor h2 { margin-top: 12px; }
@@ -246,7 +249,7 @@ async function toggleCharacters(account, row) {
 async function openEditor(guid, editor, refreshList) {
   const path = `/characters/${encodeURIComponent(guid)}`;
   const found = await api('GET', path);
-  const { character, gold, bag, bagSlots, online } = found;
+  const { character, gold, bag, bagSlots, levelCap, online } = found;
   const message = el('div', { class: 'message' });
   const tell = (text, ok) => { message.textContent = text; message.className = 'message ' + (ok ? 'ok' : 'error'); };
   const name = el('input', { value: character.name, 'aria-label': 'Name' });
@@ -279,7 +282,7 @@ async function openEditor(guid, editor, refreshList) {
     el('h2', {}, `${character.name}, level ${character.level} ${character.race} ${character.class}`),
     online ? el('p', { class: 'message error' }, 'In the world now: changes wait until the player leaves.') : el('p', { class: 'hint' }, 'Signed out, so changes apply at their next sign-in.'),
     el('div', { class: 'fields' },
-      el('label', {}, 'Name', name), el('label', {}, 'Level (1-60)', level), el('label', {}, 'Gold', purse)),
+      el('label', {}, 'Name', name), el('label', {}, `Level (1-${levelCap})`, level), el('label', {}, 'Gold', purse)),
     el('p', { class: 'hint' }, 'A new level starts with an empty experience bar and full health. Spells for a higher level are learned in game.'),
     el('div', { class: 'row' },
       el('button', { class: 'primary', onclick: async () => {
@@ -314,14 +317,38 @@ async function openEditor(guid, editor, refreshList) {
   editor.scrollIntoView({ block: 'nearest' });
 }
 
+// Ticks for each seasonal festival the package names; the hidden field carries none, all or the ids.
+function festivalPicker(setting, id, festivals) {
+  const saved = (setting.value ?? '').trim().toLowerCase();
+  const every = saved === 'all';
+  const ticked = new Set(saved === '' || saved === 'none' || every ? [] : saved.split(',').map((part) => part.trim()));
+  const value = el('input', { type: 'hidden', name: setting.name, value: setting.value ?? '' });
+  const all = el('input', { type: 'checkbox', id, checked: every });
+  const boxes = festivals.map((festival) =>
+    el('input', { type: 'checkbox', value: String(festival.id), checked: every || ticked.has(String(festival.id)), disabled: every }));
+  const update = () => {
+    for (const box of boxes) { box.disabled = all.checked; if (all.checked) box.checked = true; }
+    const on = boxes.filter((box) => box.checked).map((box) => box.value);
+    value.value = all.checked ? 'all' : on.length === 0 ? 'none' : on.join(',');
+  };
+  all.addEventListener('change', update);
+  for (const box of boxes) box.addEventListener('change', update);
+  return el('div', { class: 'festivals' }, value,
+    el('label', { class: 'every' }, all, 'All festivals'),
+    ...festivals.map((festival, index) => el('label', {}, boxes[index], `${festival.name} (${festival.id})`)));
+}
+
 async function loadSettings() {
   clearLoadErrors();
   const settings = await api('GET', '/settings');
+  const festivals = settings.some((setting) => setting.kind === 'FestivalList') ? await api('GET', '/festivals') : [];
   api('GET', '/settings/location').then((place) => { $('#settings-file').textContent = place.file; }).catch(() => {});
   $('#settings').replaceChildren(...settings.map((setting) => {
     const id = 'setting-' + setting.name;
     let input;
-    if (setting.kind === 'Switch' || setting.kind === 'Choice') {
+    if (setting.kind === 'FestivalList') {
+      input = festivalPicker(setting, id, festivals);
+    } else if (setting.kind === 'Switch' || setting.kind === 'Choice') {
       const options = setting.kind === 'Switch' ? ['true', 'false'] : setting.choices;
       input = el('select', { id, name: setting.name },
         el('option', { value: '' }, `Default (${setting.default})`),
