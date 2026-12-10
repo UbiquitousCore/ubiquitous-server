@@ -1,0 +1,113 @@
+name: Bug report
+description: Something in the game doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! The details below let us try it the way you did.
+
+        Not sure whether it's the client or the server? Report it here anyway: issues can be moved to [ubiquitous-client](https://github.com/UbiquitousCore/ubiquitous-client/issues).
+
+        We can't share or link to copies of the game. Each player uses their own `.ipa`.
+  - type: dropdown
+    id: game-version
+    attributes:
+      label: Game version
+      description: The version of the `.ipa` file you chose.
+      options:
+        - "1.1.4"
+        - "2.2.0"
+        - "4.2.21"
+        - "Another version (say which below)"
+        - "I don't know"
+    validations:
+      required: true
+  - type: input
+    id: game-version-other
+    attributes:
+      label: Other game version
+      description: Only if you picked "Another version" above.
+      placeholder: "1.1.1"
+  - type: dropdown
+    id: server-setup
+    attributes:
+      label: How the server runs
+      options:
+        - "Docker compose (docker-compose.yml)"
+        - "Docker compose, the dev service"
+        - "dotnet run, built from source"
+        - "Someone else's server (I only run the client)"
+        - "Another way (say how below)"
+    validations:
+      required: true
+  - type: input
+    id: client-setup
+    attributes:
+      label: How the client runs
+      description: The Docker image, `npm run dev`, a build you host yourself, or someone else's site.
+      placeholder: "Docker compose, opened at https://localhost:8443"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Client and server version
+      description: The commit, image tag or release you're on, or the date you last updated (`docker compose pull` or `git pull`).
+      placeholder: "main, pulled 2026-12-01"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and operating system
+      placeholder: "iPhone 13, iOS 18.1 / Windows 11 PC / Android phone via Debian in PRoot"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Its name and version, and whether the game was in a browser tab or installed as an app.
+      placeholder: "Safari 18, installed to the home screen"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      description: Starting from signing in, as far as you can. Say where in the world it was (zone, character class and level) if that matters.
+      placeholder: |
+        1. Sign in and pick a level 10 warrior
+        2. Equip a helmet
+        3. Sign out and back in
+    validations:
+      required: true
+  - type: dropdown
+    id: how-often
+    attributes:
+      label: How often
+      options:
+        - "Every time"
+        - "Sometimes"
+        - "Once"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Anything red in the browser console (F12, or Safari's Web Inspector on a phone), and the server's log around the time it happened (`docker compose logs server`, or the `dotnet run` window).
+        Remove passwords, account names you'd rather keep private, and your server's address first.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, a short video, other players or bots nearby, settings you changed (Graphics slider, admin panel). Anything that might help.
