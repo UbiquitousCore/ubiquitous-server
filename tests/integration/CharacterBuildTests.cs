@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Ubiquitous.Common;
 using Ubiquitous.Data;
 using Ubiquitous.Game;
 using Ubiquitous.Persistence;
@@ -40,6 +41,18 @@ public sealed class CharacterBuildTests
             WebMessageTypes.SessionDescribed);
 
         Assert.Equal(announced, described.GetProperty("gameVersion").GetString());
+    }
+
+    [Fact]
+    public async Task Described_NamesTheServersOwnVersion()
+    {
+        var session = TestSessions.Create(new InMemoryAccountStore("developer", "dev-secret"),
+            new InMemoryCharacterStore([]), build: Build("1.1.4"));
+
+        var described = PayloadOf(await Send(session, WebMessageTypes.SessionDescribe, new { }),
+            WebMessageTypes.SessionDescribed);
+
+        Assert.Equal(ServerVersion.Current, described.GetProperty("serverVersion").GetString());
     }
 
     [Theory]

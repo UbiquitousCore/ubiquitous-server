@@ -53,8 +53,8 @@ body:
     id: build
     attributes:
       label: Client and server version
-      description: The commit, image tag or release you're on, or the date you last updated (`docker compose pull` or `git pull`).
-      placeholder: "main, pulled 2026-12-01"
+      description: Both are on the sign-in screen under "About this client". The server also names its version in the first line it logs when it starts.
+      placeholder: "Client 0.1.0 (946b7eb, 2026-12-10), Server 0.1.0 (4798e79, 2026-12-10)"
     validations:
       required: true
   - type: input

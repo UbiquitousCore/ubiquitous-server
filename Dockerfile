@@ -19,6 +19,9 @@ RUN dotnet restore src/server/server.csproj -a $TARGETARCH
 COPY src/ src/
 # Patrol routes are linked into the publish output by server.csproj.
 COPY content/ content/
+# The build has no .git, so the image workflow names the commit it is built from.
+ARG UBIQUITOUS_COMMIT=""
+ARG UBIQUITOUS_COMMIT_DATE=""
 RUN dotnet publish src/server/server.csproj -c Release --no-restore -a $TARGETARCH -o /app/publish
 
 # `docker compose run --rm ingest`: turns the client build in incoming/ into

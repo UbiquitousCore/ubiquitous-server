@@ -9,9 +9,11 @@ comes from is in `PROVENANCE.md`.
 - JSON text frames only; a binary or over-size frame closes the socket. 60
   seconds of silence closes it; `session.ping` gets `session.pong`.
 - `session.describe`, answered at any time and before signing in, gets
-  `session.described {gameVersion}`: the game version whose files this server
-  plays ("1.1.4" for a package whose build is not known), so the client can
-  open, or ask the player for, that build's files.
+  `session.described {gameVersion, serverVersion}`: the game version whose
+  files this server plays ("1.1.4" for a package whose build is not known), so
+  the client can open, or ask the player for, that build's files; and which
+  build of the server is running, as `0.1.0 (4798e79, 2026-12-10)` (version,
+  commit, commit date), which the startup log line names too.
 - A character keeps the game version it was made on. A server on any other
   version lists it with `needsGameVersion` and refuses `characters.choose` and
   `dev.enterWorld` for it (`characters.chosen`, code 3): builds number and shape

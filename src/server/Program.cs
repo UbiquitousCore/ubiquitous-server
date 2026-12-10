@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Ubiquitous.Common;
 using Ubiquitous.Data;
 using Ubiquitous.Game;
 using Ubiquitous.Persistence;
@@ -121,7 +122,8 @@ public static class Program
             return ExitBindFailed;
         }
 
-        logger.LogInformation("Server started on port {Port} ({Address}). Press Ctrl+C to stop", options.WebSocketPort, options.BindAddress);
+        logger.LogInformation("Server {ServerVersion} started on port {Port} ({Address}). Press Ctrl+C to stop",
+            ServerVersion.Current, options.WebSocketPort, options.BindAddress);
         // A restart is a clean stop: Docker's restart policy starts the server again.
         await Task.WhenAny(WaitForShutdownAsync(), admin.RestartRequested);
         await hub.SaveEveryoneAsync();

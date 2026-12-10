@@ -421,9 +421,10 @@ public sealed record CharacterSummary(
     // Set only when the character was made on another game version than this server's.
     [property: JsonPropertyName("needsGameVersion")] string? NeedsGameVersion = null);
 
-// What a client may ask before signing in: the game version whose files this server plays.
+// What a client may ask before signing in: the game version whose files this server plays, and which build of the server this is.
 public sealed record SessionDescribedPayload(
-    [property: JsonPropertyName("gameVersion")] string GameVersion);
+    [property: JsonPropertyName("gameVersion")] string GameVersion,
+    [property: JsonPropertyName("serverVersion")] string ServerVersion);
 
 public sealed record Appearance(
     [property: JsonPropertyName("skin")] int Skin,

@@ -15,6 +15,7 @@ using InventoryStore = Ubiquitous.Common.IInventoryStore;
 using MailStore = Ubiquitous.Common.IMailStore;
 using QuestLogStore = Ubiquitous.Common.IQuestLogStore;
 using ReportStore = Ubiquitous.Common.IReportStore;
+using ServerVersion = Ubiquitous.Common.ServerVersion;
 
 namespace Ubiquitous.Server;
 
@@ -471,7 +472,7 @@ public sealed partial class PlaySession : ISessionPlayer
             {
                 WebMessageTypes.SessionPing => [Reply(WebMessageTypes.SessionPong, new { })],
                 WebMessageTypes.SessionDescribe => [Reply(WebMessageTypes.SessionDescribed,
-                    new SessionDescribedPayload(GameVersions.PlaysAs(_build.GameVersion)))],
+                    new SessionDescribedPayload(GameVersions.PlaysAs(_build.GameVersion), ServerVersion.Current))],
                 WebMessageTypes.AccountLogin => [await LoginAsync(envelope.Payload, cancellationToken)],
                 WebMessageTypes.AccountLogout => [Logout()],
                 WebMessageTypes.DevEnterWorld => await DevEnterWorldAsync(envelope.Payload, cancellationToken),

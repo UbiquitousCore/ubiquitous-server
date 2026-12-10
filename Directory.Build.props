@@ -18,4 +18,33 @@
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
 
+  <!-- A Docker build has no .git to read the commit from, so the image workflow passes it in. -->
+  <PropertyGroup Condition="'$(UBIQUITOUS_COMMIT)' != ''">
+    <SourceRevisionId>$(UBIQUITOUS_COMMIT)</SourceRevisionId>
+  </PropertyGroup>
+
+  <!-- The commit's date lets a reporter say how old their copy is without knowing git. -->
+  <Target Name="StampCommitDate" BeforeTargets="GetAssemblyAttributes">
+    <Exec Condition="'$(UBIQUITOUS_COMMIT_DATE)' == '' and !$([MSBuild]::IsOSPlatform('Windows'))"
+          Command="git log -1 --format=%25cs" ConsoleToMSBuild="true" IgnoreExitCode="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="UBIQUITOUS_COMMIT_DATE" />
+      <Output TaskParameter="ExitCode" PropertyName="CommitDateExitCode" />
+    </Exec>
+    <!-- cmd reads a lone % as the start of a variable. -->
+    <Exec Condition="'$(UBIQUITOUS_COMMIT_DATE)' == '' and $([MSBuild]::IsOSPlatform('Windows'))"
+          Command="git log -1 --format=%25%25cs" ConsoleToMSBuild="true" IgnoreExitCode="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="UBIQUITOUS_COMMIT_DATE" />
+      <Output TaskParameter="ExitCode" PropertyName="CommitDateExitCode" />
+    </Exec>
+    <!-- Outside a checkout git's output is its complaint, not a date. -->
+    <PropertyGroup Condition="'$(CommitDateExitCode)' != '' and '$(CommitDateExitCode)' != '0'">
+      <UBIQUITOUS_COMMIT_DATE></UBIQUITOUS_COMMIT_DATE>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(UBIQUITOUS_COMMIT_DATE)' != ''">
+      <AssemblyMetadata Include="CommitDate" Value="$(UBIQUITOUS_COMMIT_DATE)" />
+    </ItemGroup>
+  </Target>
+
 </Project>
