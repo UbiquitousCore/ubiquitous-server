@@ -462,8 +462,8 @@ comes from is in `PROVENANCE.md`.
   written last, so a failure leaves the older record. A failed periodic save is
   logged and retried next time.
 - A buff that holds a steady change (a stat, movement or attack speed) is saved
-  with when it went on, and comes back at login with what is left of its time:
-  its clock runs on while the player is away. Shields, auras that tick, stealth,
+  with how long it has run, and comes back at login with what is left of its
+  time: its clock stands still while the player is away. Shields, auras that tick, stealth,
   shape changes and anything harmful are not saved.
 - Parties, duels, trades, PvP flags, dungeon copies and chat channels are not
   saved.

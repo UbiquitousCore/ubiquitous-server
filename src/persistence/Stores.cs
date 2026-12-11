@@ -45,8 +45,8 @@ public sealed record CharacterRecord(
 
 public sealed record PersistedActionButton(int Slot, uint Id, int Type);
 
-// A buff the hero wore when last saved, and when it went on: its time runs on while they are away.
-public sealed record PersistedAura(uint SpellId, DateTimeOffset AppliedAt);
+// A buff the hero wore when last saved, and how long it had run: its time stands still while they are away.
+public sealed record PersistedAura(uint SpellId, int ElapsedMs);
 
 public interface IProgressStore
 {

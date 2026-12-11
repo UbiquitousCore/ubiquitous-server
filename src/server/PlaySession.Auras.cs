@@ -295,7 +295,7 @@ public sealed partial class PlaySession
         var kept = _effects.On(PlayerUnitId)
             .Where(effect => SavedAuras.Kept(effect) && effect.Held(now).RemainingMs > 0)
             .GroupBy(effect => effect.SpellId)
-            .Select(worn => new PersistedAura(worn.Key, worn.Max(effect => effect.AppliedAt)))
+            .Select(worn => new PersistedAura(worn.Key, (int)(now - worn.Max(effect => effect.AppliedAt)).TotalMilliseconds))
             .ToList();
         return kept.Count == 0 ? null : kept;
     }
@@ -309,9 +309,10 @@ public sealed partial class PlaySession
         var now = Now;
         foreach (var aura in saved)
         {
-            if (aura.AppliedAt > now || !_content.Spells.TryGetValue(aura.SpellId, out var spell)) continue;
+            if (aura.ElapsedMs < 0 || !_content.Spells.TryGetValue(aura.SpellId, out var spell)) continue;
+            var appliedAt = now - TimeSpan.FromMilliseconds(aura.ElapsedMs);
             foreach (var part in SavedAuras.RestoredParts(spell))
-                ResolvePrimarySpellEffect(wearer, self, aura.SpellId, part, aura.AppliedAt);
+                ResolvePrimarySpellEffect(wearer, self, aura.SpellId, part, appliedAt);
         }
         _effects.RemoveWhere(effect => string.Equals(effect.TargetId, self, StringComparison.Ordinal)
             && effect.Lasts is { } lasts && effect.AppliedAt + lasts <= now);

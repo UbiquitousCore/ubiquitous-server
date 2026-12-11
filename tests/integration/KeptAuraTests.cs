@@ -84,7 +84,7 @@ public sealed class KeptAuraTests
     }
 
     [Fact]
-    public async Task ABuff_ComesBackAfterARelog_WithTheTimeItHadLeft_CountingTheTimeAway()
+    public async Task ABuff_ComesBackAfterARelog_WithTheTimeItHadLeft_PausedWhileAway()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var characters = new InMemoryCharacterStore([Ayla()]);
@@ -93,27 +93,12 @@ public sealed class KeptAuraTests
         clock.Advance(TimeSpan.FromMinutes(10));
         await first.SaveCharacterAsync();
 
-        clock.Advance(TimeSpan.FromMinutes(5));
-        var (_, entered) = await EnterAsync(characters, clock);
-
-        var aura = Assert.Single(HeroAuras(entered), aura => aura.SpellId == Haste);
-        var away = TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(3);
-        Assert.InRange(aura.Remaining, HourMs - (int)away.TotalMilliseconds - 1000, HourMs - (int)away.TotalMilliseconds);
-    }
-
-    [Fact]
-    public async Task ABuffWhoseTimeRanOutWhileAway_DoesNotComeBack()
-    {
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var characters = new InMemoryCharacterStore([Ayla()]);
-        var (first, _) = await EnterAsync(characters, clock);
-        await CastAsync(first, clock, Haste, 2);
-        await first.SaveCharacterAsync();
-
         clock.Advance(TimeSpan.FromHours(2));
         var (_, entered) = await EnterAsync(characters, clock);
 
-        Assert.DoesNotContain(HeroAuras(entered), aura => aura.SpellId == Haste);
+        var aura = Assert.Single(HeroAuras(entered), aura => aura.SpellId == Haste);
+        var worn = TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(3);
+        Assert.InRange(aura.Remaining, HourMs - (int)worn.TotalMilliseconds - 1000, HourMs - (int)worn.TotalMilliseconds);
     }
 
     [Fact]
