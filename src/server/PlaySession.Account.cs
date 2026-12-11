@@ -366,6 +366,7 @@ public sealed partial class PlaySession
         _character = character;
         RefreshWornAttributes();
         await LoadQuestLogAsync(cancellationToken);
+        RestoreAuras(character.Auras);
         var responses = new List<string>(EnterWorld(character.MapId,
             new DomainPosition(character.X, character.Y, character.Z), 0f));
         // The client dresses its own body from the character list, which comes from the record, not the bags.

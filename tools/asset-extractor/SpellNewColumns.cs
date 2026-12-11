@@ -20,6 +20,7 @@ public static class SpellNewColumns
             LayoutColumn.MustRun(nameof(SpellTableColumns.EffectSlots), "u", 33, 34, 35, 36, 37),
             LayoutColumn.May(nameof(SpellTableColumns.Speed), 39, "f"),
             LayoutColumn.May(nameof(SpellTableColumns.PowerCost), 41, "u"),
+            LayoutColumn.May(nameof(SpellTableColumns.Flags), 43, "u"),
             LayoutColumn.MayRun(nameof(SpellTableColumns.GroupMaskColumns), "u", 44, 45, 46),
         ],
         // 1.0.0 to 1.1.1: no mount column

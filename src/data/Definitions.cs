@@ -73,7 +73,9 @@ public sealed record SpellDefinition(
     // The first rank of the chain this spell belongs to, when the table names one.
     uint? ChainFirstSpellId = null,
     // A `teleport_spot` row the caster is sent to: the wings and the trainers' scrolls.
-    uint? EffectTeleportStopId = null);
+    uint? EffectTeleportStopId = null,
+    // Death leaves this one on: the horns and blessings that say so in their own words.
+    bool AuraKeptOnDeath = false);
 
 public static class SpellEffectTargets
 {

@@ -368,6 +368,7 @@ public sealed partial class PlaySession : ISessionPlayer
             BankSlots = _belongings.BankSlots,
             TalentRanks = _talents.Ranks.ToDictionary(),
             LearnedSpells = _learnedSpells.Count == 0 ? null : [.. _learnedSpells],
+            Auras = AurasToSave(),
             ActionBar = [.. _actionBar.Select(button => new PersistedActionButton(button.Key, button.Value.Id, button.Value.Type))],
             Exhaustion = _exhaustionDay is null ? null : _exhaustion,
             ExhaustionDay = _exhaustionDay,

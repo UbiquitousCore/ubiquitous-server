@@ -279,6 +279,8 @@ comes from is in `PROVENANCE.md`.
 - Gold lost: none to level 10, then 500 / 1,500 / 3,000 / 5,000 / 8,000
   copper by ten-level band, capped at what is carried, none for a PvP kill.
   Nothing else is lost.
+- Death ends every aura on the player except one whose spell is flagged to
+  survive it (the Horns and Saintly Blessings).
 - `player.unstuck` while dead releases to the nearest `map_graveyard`, else the
   `map_info` recall point, else in place, at full health and power. Alive, it
   is an unstuck: once per 60 seconds, not in combat. A player who disconnects
@@ -459,5 +461,9 @@ comes from is in `PROVENANCE.md`.
   the three writes are one transaction; with files the character record is
   written last, so a failure leaves the older record. A failed periodic save is
   logged and retried next time.
+- A buff that holds a steady change (a stat, movement or attack speed) is saved
+  with when it went on, and comes back at login with what is left of its time:
+  its clock runs on while the player is away. Shields, auras that tick, stealth,
+  shape changes and anything harmful are not saved.
 - Parties, duels, trades, PvP flags, dungeon copies and chat channels are not
   saved.

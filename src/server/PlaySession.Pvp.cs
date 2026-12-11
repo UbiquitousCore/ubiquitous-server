@@ -156,7 +156,7 @@ public sealed partial class PlaySession
         bool everything = match is null;
         var ended = _effects.RemoveWhere(effect => string.Equals(effect.TargetId, self, StringComparison.Ordinal)
             && (everything
-                ? EffectKinds.EndsWithDeath(effect.Kind)
+                ? EffectKinds.EndsWithDeath(effect.Kind) && !KeptOnDeath(effect.SpellId)
                 : EffectKinds.Cleansable(effect.Kind) && match!(effect.CasterId, effect.Harmful)));
         if (everything) Dismount(now, responses);
         // What no cleanse reaches ends in the hero's own name, as its own expiry does.
@@ -165,6 +165,9 @@ public sealed partial class PlaySession
         foreach (var (caster, spellId) in told.Distinct()) responses.Add(AuraEnded(caster, self, spellId));
         MarkAuraStateUpdates(now);
     }
+
+    private bool KeptOnDeath(uint spellId) =>
+        _content.Spells.TryGetValue(spellId, out var spell) && spell.AuraKeptOnDeath;
 
     private void EndHarmFrom(string opponentId, DateTimeOffset now, List<string> responses) =>
         EndEffectsOnSelf((caster, harmful) => harmful && string.Equals(caster, opponentId, StringComparison.Ordinal),

@@ -288,6 +288,35 @@ public sealed partial class PlaySession
                 aura.MaxDurationMs, aura.RemainingMs))];
 
     // Onto the new map's board, so whoever is there sees what the hero brought.
+    private IReadOnlyList<PersistedAura>? AurasToSave()
+    {
+        if (_character is null) return null;
+        var now = Now;
+        var kept = _effects.On(PlayerUnitId)
+            .Where(effect => SavedAuras.Kept(effect) && effect.Held(now).RemainingMs > 0)
+            .GroupBy(effect => effect.SpellId)
+            .Select(worn => new PersistedAura(worn.Key, worn.Max(effect => effect.AppliedAt)))
+            .ToList();
+        return kept.Count == 0 ? null : kept;
+    }
+
+    // Before the hero enters the world, so the world-entered message already lists them with their time left.
+    private void RestoreAuras(IReadOnlyList<PersistedAura>? saved)
+    {
+        if (saved is null || _character is null) return;
+        var self = PlayerUnitId;
+        var wearer = WebNetworkId.FromString(self);
+        var now = Now;
+        foreach (var aura in saved)
+        {
+            if (aura.AppliedAt > now || !_content.Spells.TryGetValue(aura.SpellId, out var spell)) continue;
+            foreach (var part in SavedAuras.RestoredParts(spell))
+                ResolvePrimarySpellEffect(wearer, self, aura.SpellId, part, aura.AppliedAt);
+        }
+        _effects.RemoveWhere(effect => string.Equals(effect.TargetId, self, StringComparison.Ordinal)
+            && effect.Lasts is { } lasts && effect.AppliedAt + lasts <= now);
+    }
+
     private void CarryAuras()
     {
         if (_character is null) return;

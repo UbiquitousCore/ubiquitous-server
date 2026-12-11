@@ -40,9 +40,13 @@ public sealed record CharacterRecord(
     int? ExhaustionDay = null,
     bool? LegendDungeons = null,
     // The game version this character was made on; only that build plays it.
-    string? GameVersion = null);
+    string? GameVersion = null,
+    IReadOnlyList<PersistedAura>? Auras = null);
 
 public sealed record PersistedActionButton(int Slot, uint Id, int Type);
+
+// A buff the hero wore when last saved, and when it went on: its time runs on while they are away.
+public sealed record PersistedAura(uint SpellId, DateTimeOffset AppliedAt);
 
 public interface IProgressStore
 {

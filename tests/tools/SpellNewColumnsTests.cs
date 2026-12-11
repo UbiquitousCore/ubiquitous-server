@@ -52,6 +52,22 @@ public class SpellNewColumnsTests
     }
 
     [Fact]
+    public void Build114_ASpellFlaggedToSurviveDeath_KeepsItsAura_AndOneWithOtherFlagsDoesNot()
+    {
+        var horn = BuildRow(
+            uints: new Dictionary<int, uint> { [0] = 2253, [43] = SpellTableMapper.KeptOnDeathFlag },
+            floats: new Dictionary<int, float>());
+        var mount = BuildRow(
+            uints: new Dictionary<int, uint> { [0] = 7078, [43] = 540688 },
+            floats: new Dictionary<int, float>());
+
+        Assert.True(Assert.Single(SpellTableMapper.MapSpells(
+            FTableDocument.Load(horn), SpellNewColumns.Reference, resolveName: _ => "The Horn of Power")).AuraKeptOnDeath);
+        Assert.False(Assert.Single(SpellTableMapper.MapSpells(
+            FTableDocument.Load(mount), SpellNewColumns.Reference, resolveName: _ => "Snow Wolf")).AuraKeptOnDeath);
+    }
+
+    [Fact]
     public void Build114_ReadsTheFirstRankOfTheChain_AndNoneForASpellWithout()
     {
         var second = BuildRow(

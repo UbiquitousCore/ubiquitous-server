@@ -96,6 +96,9 @@ public static class PostgresSchema
         new Migration("0011_character_game_version", """
             ALTER TABLE characters ADD COLUMN IF NOT EXISTS game_version TEXT;
             """),
+        new Migration("0012_character_auras", """
+            ALTER TABLE characters ADD COLUMN IF NOT EXISTS auras JSONB;
+            """),
     ];
 
     public static async Task EnsureCreatedAsync(NpgsqlDataSource dataSource, CancellationToken cancellationToken = default)
